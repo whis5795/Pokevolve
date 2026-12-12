@@ -1,0 +1,105 @@
+#danger50{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .42s}
+#valley.pursuit50 #danger50{opacity:1}
+#danger50::before,#danger50::after{content:"";position:absolute;inset:0}
+#danger50::before{background:radial-gradient(ellipse farthest-side,#45143500 54%,#4c0b2866 95%,#620f2670),linear-gradient(to bottom,#d433444a,transparent 14% 86%,#cb273743);box-shadow:inset 0 0 5vmin 1vmin #bd182695;border:2px solid #ff725272}
+#danger50::after{background:repeating-conic-gradient(from 21deg,#ffd8b733 0 .24deg,transparent .25deg 5deg, #ff584329 5deg 5.6deg, transparent 5.7deg 11deg);mask-image:radial-gradient(ellipse farthest-side,transparent 63%,black 102%)}
+#valley.pursuit50:not(.still50) #danger50::before{animation:pulse50 .94s ease-in-out infinite}
+#valley.pursuit50:not(.still50) #danger50::after{animation:rush50 1.05s ease-out infinite}
+@keyframes pulse50{0%,100%{opacity:.55}22%,50%{opacity:1}36%{opacity:.75}}
+@keyframes rush50{from{transform:scale(.85);opacity:.2}42%{opacity:.9}to{transform:scale(1.24);opacity:0}}
+#indoor50{
+ --line:#385865;--mint:#90e2c4;--gold:#ffdc8c;
+ font:600 clamp(14px,1.6vmin,17px)/1.32 system-ui,sans-serif;color:#fff6da;
+ background:radial-gradient(ellipse at 27% 38%,#2c6762,transparent 69%),#0e222d;
+ z-index:8;overflow:hidden;align-items:center;justify-content:center;
+ grid-template-columns:minmax(0, min(58vw,115vh,900px)) minmax(340px,min(38vw,490px));
+ gap:clamp(12px,2vw,32px);padding:clamp(10px,2vmin,32px)
+}
+#indoor50[data-kind=center]{background:radial-gradient(ellipse at 24% 30%,#754957,transparent 67%),#112634}
+#indoor50.on{display:grid}
+#indoor50 [hidden]{display:none!important}
+#indoor50 .room50{width:100%;max-height:100%;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
+#roomArt50{display:block;max-width:100%;max-height:90vh;width:100%;height:auto;image-rendering:pixelated;border-radius:12px;box-shadow:0 8px 0 #071d29,0 22px 40px #05111c66;outline:2px solid #ffdca576}
+#indoor50 .desk50{height:min(92dvh,735px);width:100%;border:1px solid #709190;border-radius:21px;background:linear-gradient(145deg,#193d49,#102736 70%);padding:clamp(12px,2vmin,24px);display:flex;flex-direction:column;gap:16px;min-height:0;min-width:0;box-shadow:0 14px 35px #03162166;position:relative;overflow:hidden}
+#indoor50 header,#indoor50 .bar50,#indoor50 .label50,#indoor50 .bill50,#indoor50 .actions50,#indoor50 .units50,#indoor50 .summary50{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#indoor50 header small{font-size:10px;color:var(--mint);font-weight:850;letter-spacing:.18em}
+#indoor50[data-kind=center] header small{color:#ffb1a6}
+#indoor50 h1{font:800 clamp(20px,2.6vmin,29px)/1.15 system-ui}
+#indoor50 h2{font:800 19px/1.3 system-ui}
+#indoor50 small{font:550 12px/1.4 system-ui;color:#b2ccd0}
+#indoor50 button,#indoor50 input{display:flex;align-items:center;justify-content:center;background:#234956;border:1px solid #4a6d75;border-radius:11px;min-height:42px;padding:8px 12px;touch-action:manipulation;font:700 14px/1.25 system-ui;color:#f7f4e8;transition:background-color .18s,transform .16s,border-color .18s}
+#indoor50 button:enabled:hover{border-color:#b4e1ce;background:#305b65}
+#indoor50 button:active:enabled{transform:scale(.965)}
+#indoor50 button:disabled{opacity:.58;cursor:default}
+#indoor50 button:focus-visible,#indoor50 input:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#indoor50 button.main50{background:var(--gold);border-color:#ffe9ad;color:#1d3540;box-shadow:inset 0 -3px #d89952;min-height:46px}
+#indoor50 button.main50:enabled:hover{background:#ffebb4}
+#services50{min-height:0;display:flex;flex-direction:column;gap:12px;flex:1}
+#indoor50 .bar50>span{font-size:12px;color:var(--mint)}
+#indoor50 .modes50,#indoor50 .cats50{display:flex;gap:5px;flex:none;scrollbar-width:thin;scrollbar-color:#497585 #0c2532}
+#indoor50 .modes50{padding:4px;background:#0c2532;border-radius:13px}
+#indoor50 .modes50 button{min-height:34px;background:transparent;border:0;color:#b3c8cc}
+#indoor50 .modes50 button[aria-pressed=true]{background:var(--mint);color:#11333c}
+#indoor50 .cats50{overflow-x:auto;touch-action:pan-x;padding-bottom:4px}
+#indoor50 .cats50 button{min-height:33px;font-size:12px;padding:5px 9px;border-radius:20px;flex:none}
+#indoor50 .cats50 button[aria-pressed=true]{color:var(--gold);border-color:#e1b45d;background:#4c4933}
+#money50{color:var(--gold);font-size:17px;font-variant-numeric:tabular-nums}
+#indoor50 .list50{flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#58818a transparent}
+#indoor50 .ware50,#indoor50 .patient50{width:100%;display:grid;grid-template-columns:44px 1fr auto;gap:11px;padding:9px 11px;margin-bottom:7px;border-radius:14px;background:#1e414e;border:1px solid var(--line);align-items:center}
+#indoor50 .ware50 strong{color:var(--gold);font-variant-numeric:tabular-nums}
+#indoor50 .costly50 strong{color:#e6ada0}
+#indoor50 .ware50 small,#indoor50 .patient50 small{display:block;margin-top:3px}
+#indoor50 .bag-art,#indoor50 .portrait50,#trainer50{position:relative;display:grid;place-items:center;background:#f5e6bf;border-radius:11px;height:42px;width:42px;image-rendering:pixelated;box-shadow:inset 0 -3px #0002}
+#indoor50 .bag-art svg{width:36px;height:36px}
+#indoor50 .patient50{grid-template-columns:44px 1fr}
+#indoor50 .patient50 b{word-break:break-word}
+#indoor50 .label50 span{white-space:nowrap;font-size:12px;color:#d7ebeb}
+#indoor50 .track50{background:#0b2734;height:7px;border-radius:6px;overflow:hidden;margin-top:5px}
+#indoor50 .track50 i{display:block;height:100%;border-radius:6px}
+#indoor50 .empty50{text-align:center;padding:30px 14px;color:#b2ccd0}
+#order50{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:#071f2cbd;backdrop-filter:blur(4px);overflow:auto}
+#order50 section{width:100%;border:1px solid #5d8387;border-radius:15px;padding:16px;display:grid;gap:16px;background:#193a48;box-shadow:0 12px 20px #07142070}
+#indoor50 .summary50{justify-content:start}
+#order50 p{font-size:14px;font-weight:450;line-height:1.45;color:#dcece5}
+#order50 p.short50{color:#ffa791}
+#order50 .actions50 button{flex:1}
+#order50 .units50 button{min-width:43px;font-size:18px}
+#order50 #max50{font-size:14px}
+#order50 input{min-width:0;width:100%;text-align:center;font-size:17px;background:#0c2633;appearance:textfield}
+#order50 input::-webkit-inner-spin-button{appearance:none}
+#order50 .bill50{border-top:1px solid var(--line);padding-top:11px;color:var(--gold);flex-wrap:wrap}
+#order50 .bill50 span{font-size:13px;color:var(--mint)}
+#notice50{position:absolute;bottom:74px;left:6%;width:88%;text-align:center;padding:10px 8px;border-radius:10px;color:#eaffe9;background:#136451f7;border:1px solid var(--mint);pointer-events:none;box-shadow:0 4px 13px #07142066}
+#indoor50.on:not(.quiet50){animation:enter50 .32s ease-out}
+#indoor50.on:not(.quiet50) .desk50{animation:slide50 .42s cubic-bezier(.15,.7,.2,1)}
+#indoor50.on.depart50:not(.quiet50){opacity:0;transition:opacity .24s .1s}
+@keyframes enter50{from{opacity:.25}to{opacity:1}}
+@keyframes slide50{from{opacity:.1;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@media(max-aspect-ratio:11/10),(max-width:650px) and (min-height:501px){
+ #indoor50{grid-template-columns:minmax(0,580px);grid-template-rows:minmax(0,36%) minmax(0,1fr);gap:12px;padding:9px}
+ #indoor50 .room50{height:100%}
+ #roomArt50{width:min(100%,calc((100dvh - 18px)*.36*256/178));height:auto;max-height:100%;max-width:100%}
+ #indoor50 .desk50{height:100%;gap:11px;padding:13px}
+ #services50{gap:9px}
+}
+@media(max-height:500px) and (min-aspect-ratio:11/10){
+ #indoor50{grid-template-columns:minmax(0,1fr) minmax(298px,44vw);padding:7px;gap:10px}
+ #indoor50 .desk50{padding:10px;gap:6px;height:calc(100dvh - 14px)}
+ #services50{gap:6px}
+ #indoor50 .ware50,#indoor50 .patient50{padding:5px 8px}
+ #indoor50 .modes50 button,#indoor50 .cats50 button{min-height:29px}
+ #indoor50 .modes50 button{padding:5px 8px}
+ #indoor50 header small{display:none}
+ #indoor50 header button{min-height:32px}
+ #order50{padding:7px}
+ #order50 section{padding:10px;gap:8px}
+}
+@media(prefers-reduced-motion:reduce){#danger50::before,#danger50::after{animation:none!important}#indoor50 *{transition:none!important}}
+
+@media(min-height:630px){
+ #indoor50 .cats50{flex-wrap:wrap;overflow:visible;padding-bottom:0}
+ #indoor50 .cats50 button{flex:1 0 auto}
+}
+#indoor50 .quiet50 *,#indoor50.quiet50 *{transition:none!important}
+#indoor50 .main50:disabled{opacity:.87}
+#indoor50 .portrait50 .mn{top:5px!important;left:5px!important}

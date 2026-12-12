@@ -1,0 +1,43 @@
+POKÉMON EVOLVED · VALLE DE ALBA · V51
+
+INICIO
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta overworld.js, soundtrack.js, interiors.js e interiors.css.
+Para activar las salas, abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
+
+EXPLORACIÓN
+Elige Aventura y un compañero. Empiezas en Villa Alba. El Centro Pokémon cura gratis y la tienda permite comprar y vender objetos.
+Toca el minimapa para ampliar la zona. También puedes consultar el mapa de la plaza. El norte queda arriba.
+El valle mide 8.192 por 8.192 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
+Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida que te alejas de la villa, aparecen rivales más fuertes, hasta el nivel 100. Una cordillera rodea el océano y marca los límites del mapa. Acércate a un Pokémon que pasee fuera de la villa y usa la mano para iniciar un encuentro. Cada 100 EXP subes de nivel.
+
+ENCUENTROS Y VIDA
+Los Pokémon salvajes se quedan fuera de Villa Alba. Si se juntan muchos, algunos se alejan. Busca también a Pichu, Cleffa, Igglybuff, Tyrogue, Smoochum, Elekid, Magby, Happiny, Mime Jr. y Munchlax. Los legendarios, singulares y otras familias especiales quedan fuera de los encuentros normales.
+Arcanine, Nidoking, Gengar, Rhydon y Gyarados llevan una señal roja. Si permaneces cerca durante tres segundos, empiezan a perseguirte. Acércate y pulsa la mano para combatir o corre para dejarlos atrás. Puedes usar Huir durante el combate.
+Cada golpe durante la persecución resta 20 de tus 100 puntos de vida. El Centro Pokémon recupera tu vida y cura al equipo. Si quedas noqueado, vuelves a la plaza con la vida completa y conservas a tus Pokémon y la mitad del dinero, redondeada hacia abajo. Pierdes los objetos de la mochila y los que lleve equipados tu equipo.
+
+HALLAZGOS Y ESTABLECIMIENTOS
+Cada 300 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes 5 EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
+En la tienda elige Comprar o Vender, filtra por categoría y toca el artículo. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
+
+MÚSICA Y AMBIENTE
+Toca la pantalla o pulsa una tecla para activar el audio del navegador. Usa los controles de Música y Efectos en Ajustes. La música cambia al pasar de una zona a otra. Hay siete temas de exploración, más música para el menú, la tienda, el centro, los combates y las persecuciones. Los sonidos ambientales y las llamadas de las criaturas son sintetizados.
+Durante una persecución, los bordes de la pantalla avisan del peligro. Los perseguidores avanzan al 95 % de tu velocidad de carrera. Tras cinco segundos de exploración sin recibir daño, recuperas 1 punto de vida por segundo. Un nuevo golpe reinicia la espera. Los menús y los combates pausan la recuperación.
+
+REGRESO A VILLA ALBA
+Volver a la plaza es gratis hasta 30 casillas del centro. Más lejos, cada casilla adicional cuesta $1. Se usa la distancia en línea recta, redondeada hacia arriba. El menú de pausa y la opción de reunirse en la plaza en multijugador muestran el mismo precio. Solo pagas al confirmar. Si te falta dinero, puedes acercarte para pagar menos. Volver caminando siempre es gratis.
+
+CONTROLES
+Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
+En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. También puedes tocar un destino. Fuera del pueblo, si no hay un Pokémon al alcance, la mano indica cuántas casillas faltan para el próximo objeto. Cancelar interrumpe la ruta y desactiva la carrera.
+Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
+Para mover los botones, abre Menú > Ajustes de controles, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
+En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interactuar.
+
+MULTIJUGADOR
+En una red local de confianza, ejecuta server.py en un solo equipo. Los demás dispositivos de la misma red deben abrir la dirección de ese equipo, por ejemplo http://192.168.1.20:8090 si su IP local es 192.168.1.20.
+Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
+Hasta seis jugadores pueden explorar juntos. La sala sincroniza la posición y el aspecto de los personajes. Los encuentros, los combates, los objetos y el progreso son individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
+
+PARTIDAS
+La partida guarda tu posición al detenerte. Abre Menú y elige Guardar y salir antes de cerrar el navegador.
+El guardado local depende del navegador y de la dirección. Antes de cambiar de dispositivo o dirección, usa Exportar partida y guarda el JSON. Después abre Partidas, elige Importar y selecciona el archivo en la ranura que prefieras.
