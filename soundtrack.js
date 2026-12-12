@@ -117,7 +117,7 @@ const albaSound=(()=>{
   const now=AC.currentTime
   if(kind==='hit'){glide(170,41,.4,.36,now,sfxBus);air(330,.24,.17,now,sfxBus);return}
   if(kind==='threat'){glide(390,96,.7,.13,now,sfxBus,'triangle');return}
-  const motif={find:[72,79,83],door:[76,83],sale:[84,79,86],purchase:[79,84,88],heal:[62,69,73,76,81,85,86],exit:[76,69]}[kind]||[]
+  const motif={shell:[60,67,72],hatch:[67,72,76,79,83,86,91,96],find:[72,79,83],door:[76,83],sale:[84,79,86],purchase:[79,84,88],heal:[62,69,73,76,81,85,86],exit:[76,69]}[kind]||[]
   motif.forEach((n,i)=>instrument(n,.32,.118,'harp',now+i*(kind==='heal'?.16:.085),sfxBus))
  }
  function tick(){

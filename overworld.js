@@ -168,11 +168,15 @@ const valley=(()=>{
    r(x+dx-1,y+dy,4,2,p[k]);r(x+dx,y+dy-1,2,1,p[k+1])
   }
  }
- function plant(k,seed){
+ function plant(k,seed,lift=0){
   const p=leafSets[k]||leafSets.oak
   shadow(2,0,16,5)
-  r(-4,-25,9,26,ink);r(-3,-24,7,24,brown);r(-2,-17,2,16,'#bf8050')
-  for(const s of [-1,1]){line(0,-6,6*s,0,brown,2);line(0,-10,10*s,-20,brown,3)}
+  r(-4,-25-lift,9,26+lift,ink);r(-3,-24-lift,7,24+lift,brown);r(-2,-17-lift,2,16+lift,'#bf8050')
+  if(lift){
+   for(let j=0;j<8;j++)r(-3+floor(hash(seed,j)*5),-5-j*5,1,3,j%2?'#723e32':'#d89758')
+  }
+  for(const s of [-1,1]){line(0,-6,6*s,0,brown,2);line(0,-10-lift,10*s,-20-lift,brown,3)}
+  if(lift)c.translate(0,-lift)
   if(k==='pine'||k==='snow'){
    for(let j=0;j<3;j++)for(let m=0;m<17;m++){
     const w=round(m*(.94-j*.14)),y=-25-j*11+m
@@ -336,6 +340,17 @@ const valley=(()=>{
   const key=k+':'+s
   if(!art.has(key)){
    const el=canvas(112,88);c=el.getContext('2d');c.translate(56,68);sprite(k,s);art.set(key,el)
+  }
+  return art.get(key)
+ }
+ // Keep overhead silhouettes and collisions unchanged. The canopy starts above eye height.
+ function tallTree(o){
+  const seed=floor(hash(o.x,o.y)*3),key='tall:'+o.k+':'+seed
+  if(!art.has(key)){
+   const img=canvas(48,116)
+   c=img.getContext('2d');c.translate(24,104)
+   plant(o.k,seed,38+seed*5)
+   art.set(key,img)
   }
   return art.get(key)
  }
@@ -836,6 +851,7 @@ const valley=(()=>{
     if(hidesPlayer)g.globalAlpha=.47
     g.drawImage(o.pic,x-56,y-68)
     if(hidesPlayer)g.globalAlpha=1
+    if(o.k==='board')AlbaCycle.plaque(g,x,y)
     if(o.k==='fountain'){
      for(let i=0;i<10;i++){
       const a=(tick*.5+i*.1)%1
@@ -850,7 +866,7 @@ const valley=(()=>{
     g.fillStyle=i%2?'#fff1d9':'#ffc1bf';g.fillRect(o.x*T+round(8*sin(tick+i)+a*31-9),o.y*T+round(a*54)-38,2,2)
    }
    if(focus){
-    const lift=focus.kind==='board'?44:78
+    const lift=focus.kind==='board'?55:78
     c=g;const y=focus.y*T-lift+round(2*sin(tick))
     for(let i=0;i<7;i++){r(focus.x*T-7+i,y+i,15-2*i,3,ink);r(focus.x*T-5+i,y+i+1,Math.max(1,11-2*i),1,gold)}
    }
@@ -901,21 +917,37 @@ const valley=(()=>{
  let yaw=0,look=null,yawDelta=0
  let skyKey=''
  const backdrop=canvas(1,1)
- const floor54=canvas(960,480),fg=floor54.getContext('2d'),lens=canvas(1,1),lg=lens.getContext('2d')
- $('first54').onchange=e=>{
-  CFG.firstPerson=e.target.checked
+ const floor54=canvas(1120,480),fg=floor54.getContext('2d'),lens=canvas(1,1),lg=lens.getContext('2d')
+ CFG.fov=clamp(Number(CFG.fov)||80,55,105)
+ function angleControls(){
+  $('cam47').parentElement.hidden=!!CFG.firstPerson
+  $('angle56').hidden=!CFG.firstPerson
+  $('fov56').value=CFG.fov
+  $('degrees56').textContent=CFG.fov+'°'
+  if($('cfgAngle56'))$('cfgAngle56').textContent=CFG.fov+'°'
+ }
+ function setFov(value){
+  CFG.fov=clamp(Number(value)||80,55,105)
+  angleControls();saveCfg()
+  if(CFG.firstPerson&&panel.classList.contains('on')&&player)draw(performance.now())
+ }
+ $('first54').onchange=e=>setFirst(e.target.checked)
+ function setFirst(enabled){
+  CFG.firstPerson=enabled
+  angleControls();saveCfg()
+  if(!panel.classList.contains('on')||!player)return
   $('look54').hidden=!CFG.firstPerson
   yaw=(2-player.dir)*Math.PI/2
   if(CFG.firstPerson)player.yaw=yaw
   else delete player.yaw
-  saveCfg();reset();draw(performance.now())
+  reset();draw(performance.now())
  }
  function perspective(time){
   const res=Math.min(1,(CFG.graphics==='low'?448:CFG.graphics==='medium'?576:720)/Math.max(view.width,view.height))
   const w=round(view.width*res),h=round(view.height*res)
   if(lens.width!==w||lens.height!==h){lens.width=w;lens.height=h}
   const g=lg,co=cos(yaw),si=sin(yaw),px=player.x,py=player.y
-  const horizon=round(h*.41),f=Math.max(w*.61,h*.46)*clamp(CFG.zoom/100,.83,1.3)
+  const horizon=round(h*.41),f=Math.max(w,h)/(2*Math.tan(CFG.fov*Math.PI/360))
   const tick=reducedFX()?0:time*.003,eye=1.17
   const far=26,key=[w,h,f,yaw].join()
   if(skyKey!==key){
@@ -934,9 +966,9 @@ const valley=(()=>{
    }
   }
   g.imageSmoothingEnabled=false;g.drawImage(backdrop,0,0)
-  fg.resetTransform();fg.fillStyle='#accfbe';fg.fillRect(0,0,960,480)
+  fg.resetTransform();fg.fillStyle='#accfbe';fg.fillRect(0,0,floor54.width,480)
   fg.imageSmoothingEnabled=false
-  fg.setTransform(co,-si,si,co,480,464)
+  fg.setTransform(co,-si,si,co,floor54.width/2,464)
   const visible=[]
   function project(o){
    const dx=o.x-px,dy=o.y-py,z=si*dx-co*dy,u=co*dx+si*dy
@@ -966,7 +998,7 @@ const valley=(()=>{
    const z=eye*f/(y-horizon)
    if(z>far)continue
    const width=w*z*T/f
-   g.drawImage(floor54,480-width/2,floor(464-z*T),width,1,0,y,w,stripe)
+   g.drawImage(floor54,(floor54.width-width)/2,floor(464-z*T),width,1,0,y,w,stripe)
   }
   const fog=g.createLinearGradient(0,horizon,0,horizon+eye*f/4)
   fog.addColorStop(0,'#c5ded5');fog.addColorStop(.14,'#c5ded5');fog.addColorStop(1,'#c5ded500')
@@ -985,10 +1017,12 @@ const valley=(()=>{
    g.translate(round(x),round(y));g.scale(scale,scale)
    if(o.k==='wild')drawResident(g,o,0,0,tick)
    else if(o.k==='peer')explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0)
+   else if(trees.has(o.k))g.drawImage(tallTree(o),-24,-104)
    else{
     if(sign)g.scale(.64,.64)
     if(o.k==='wall')g.scale(1.45,1)
     g.drawImage(o.pic,-56,-68)
+    if(sign)AlbaCycle.plaque(g,0,0)
    }
    g.restore()
   }
@@ -1098,7 +1132,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -1162,7 +1196,10 @@ const valley=(()=>{
   if(modal||editing||document.hidden){prev=time;return}
   const idle=!drag&&!look&&!yawDelta&&!keys.size&&!destination.length&&!visitors.length
   if(time<=prev||(idle&&time-prev<31))return
-  const dt=Math.min(.06,(time-prev)*.001);prev=time
+  const elapsed=time-prev,dt=Math.min(.06,elapsed*.001);prev=time
+  if(elapsed<2000&&AlbaCycle.advance(elapsed,!!membership,()=>{
+   reset();modal=$('birth56')
+  }))return
   if(time>=nextGrowth){regrow();nextGrowth=time+5000}
   move(dt)
   if(!panel.classList.contains('on')||modal)return
@@ -1179,6 +1216,7 @@ const valley=(()=>{
    tired=advSave.stamina===0
    chunks.clear();passages.clear();travelers.clear();radarX=Infinity;worldSave=advSave;hitDelay=0;lastMessage=0;$('hint45').hidden=true
   }
+  AlbaCycle.enter()
   advSave.timber??={}
   refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
   poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)
@@ -1189,7 +1227,7 @@ const valley=(()=>{
   cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)
  }
  function close(){
-  if(modal===room&&friends.locked())return
+  if(modal===$('birth56')||modal===room&&friends.locked())return
   if(modal&&player&&advSave.position===player){
    refreshMoves()
    if(!surf&&afloat(player.x,player.y)){
@@ -1246,7 +1284,7 @@ const valley=(()=>{
  }
 
  function pause(){
-  popup('pause45')
+  popup('pause45');angleControls()
   $('first54').checked=!!CFG.firstPerson;$('look54').hidden=!CFG.firstPerson
   $('pausetapMove').checked=!!CFG.tapMove
   $('pausehideMovement').checked=!!CFG.hideMovement
@@ -1541,6 +1579,7 @@ const valley=(()=>{
  addEventListener('keydown',e=>{
   if(!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
   const k=directionKey(e)
+  if(modal===$('birth56'))return
   if(editing){if(k==='Escape')stopEditing(false);return}
   if(e.key==='Escape'&&destination.length&&!modal){cancelAction();return}
   if(k==='Escape'){e.preventDefault();if(!e.repeat){if(modal===$('travel49'))cancelTravel();else if(modal)close();else pause()}return}
@@ -1558,7 +1597,10 @@ const valley=(()=>{
  addEventListener('resize',fit)
  function storePosition(){if(panel.classList.contains('on')){reset();persistAdventure()}}
  addEventListener('pagehide',storePosition)
- document.addEventListener('visibilitychange',()=>{if(document.hidden)storePosition()})
+ document.addEventListener('visibilitychange',()=>{prev=performance.now();if(document.hidden)storePosition()})
+ $('back56').onclick=()=>{
+  $('birth56').close();modal=null;prev=performance.now();reset()
+ }
  $('menu45').onclick=pause
  $('resume45').onclick=$('closeMap').onclick=close
  $('recover47').onclick=close
@@ -1654,5 +1696,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,message,editLayout,setMovement,setZoom,setCoordinates,soundState}
+ return {open,message,editLayout,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
 })()

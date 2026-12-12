@@ -1,7 +1,7 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V55
+POKÉMON EVOLVED · VALLE DE ALBA · V56
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para activar las salas, instala Node.js 18 o posterior (comando node), abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
 
 EXPLORACIÓN
@@ -11,6 +11,10 @@ La extensión de los biomas se multiplicó por cinco en cada eje. El pueblo cons
 El valle mide 40.960 por 40.960 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
 Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida que te alejas de la villa, aparecen rivales más fuertes, hasta el nivel 100. Una cordillera rodea el océano y marca los límites del mapa. Acércate a un Pokémon que pasee fuera de la villa y usa la mano para iniciar un encuentro. Cada 100 EXP subes de nivel.
 
+RELOJ DE VILLA ALBA
+El cartel de la plaza indica el día. Mañana, Día, Tarde y Noche duran 15 minutos cada una. Solo cuenta el tiempo en el valle con la pestaña visible. Los menús, interiores, combates, la pausa y el tiempo fuera de la partida no avanzan el reloj.
+Los huevos necesitan cuatro días completos (cuatro horas de exploración) desde su obtención. Los huevos anteriores a esta versión empiezan a incubarse al cargar la partida. Si tu equipo está lleno, el huevo espera a que haya espacio. En solitario, la aventura se detiene hasta que pulses Continuar. En una sala verás una animación pequeña sin interrumpir el juego.
+
 ENCUENTROS Y VIDA
 Los Pokémon salvajes se quedan fuera de Villa Alba. Si se juntan muchos, algunos se alejan. Busca también a Pichu, Cleffa, Igglybuff, Tyrogue, Smoochum, Elekid, Magby, Happiny, Mime Jr. y Munchlax. Los legendarios, singulares y otras familias especiales quedan fuera de los encuentros normales.
 Arcanine, Nidoking, Gengar, Rhydon y Gyarados llevan una señal roja. Si permaneces cerca durante tres segundos, empiezan a perseguirte. Acércate y pulsa la mano para combatir o corre para dejarlos atrás. Puedes usar Huir durante el combate.
@@ -18,7 +22,7 @@ Cada golpe durante la persecución resta 20 de tus 100 puntos de vida. El Centro
 
 HALLAZGOS Y ESTABLECIMIENTOS
 Cada 750 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
-En el 0,5 % de los hallazgos encontrarás un huevo silvestre. Puedes venderlo por 5.000 pokémonedas o abrirlo en Mochila > Materiales con un hueco libre. El Pokémon nace al nivel 1. Cada huevo tiene una probabilidad total del 0,0001 % de dar un legendario o singular (Articuno, Zapdos, Moltres, Mewtwo o Mew).
+En el 0,5 % de los hallazgos encontrarás un huevo silvestre. Puedes venderlo por 5.000 pokémonedas o dejar que eclosione automáticamente. En Mochila > Materiales puedes consultar el tiempo restante. El Pokémon nace al nivel 1. Cada huevo tiene una probabilidad total del 0,0001 % de dar un legendario o singular (Articuno, Zapdos, Moltres, Mewtwo o Mew).
 Al talar, comprar, vender, encontrar objetos, abrir huevos, capturar o vencer en la aventura ganas EXP de entrenador. El juego recuerda las últimas diez acciones premiadas. Alternarlas aumenta la recompensa hasta un 50 % sobre su valor base. Repetirlas reduce la EXP. El premio de cada acción va de 1 a 60 EXP y una compra o venta de varias unidades cuenta una vez. La dificultad de los combates se calcula a partir del nivel y la peligrosidad de los rivales.
 Cada 100 EXP subes un nivel. La tienda comienza con 35 artículos y añade dos por nivel hasta completar los 133 en el nivel 50. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
 En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer en unos diez minutos.
@@ -37,7 +41,7 @@ Se ha reducido un 20 % la probabilidad de ocupar cada punto de aparición. Las t
 
 CONTROLES
 El joystick aparece en el punto de arrastre y vuelve a la posición configurada al levantar el dedo. Los avisos se agrupan arriba, bajo los botones en vertical.
-Activa Primera persona en el menú de pausa. Es una vista experimental en perspectiva, con gráficos planos. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
+Activa Primera persona en el menú de pausa. En esta vista las copas de los árboles son más altas. Ajusta el campo de visión (FOV) entre 55° y 105° sobre el eje más largo de la pantalla. Empieza en 80° y es independiente del zoom clásico. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
 La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 22 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
 Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.

@@ -79,7 +79,7 @@ def sync_room(data):
 
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = {'index.html', 'overworld.js','friends.js','battle.js','items.js','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
+ASSETS = {'index.html', 'overworld.js','friends.js','battle.js','items.js','cycle.js','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
           'icon-512.png', 'icon-maskable.png', 'icon.svg', 'version.json'}
 
 
