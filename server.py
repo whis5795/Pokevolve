@@ -9,7 +9,9 @@ import secrets
 import threading
 import time
 
-# Ephemeral rooms. Only location and built-in avatar options leave the browser.
+import arena
+
+# Room state is temporary. Completed transfers have persistent receipts.
 rooms = {}
 room_lock = threading.Lock()
 alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -27,9 +29,12 @@ def sync_room(data):
     ):
         raise ValueError('Posición incorrecta.')
     with room_lock:
+        if action == 'recover':
+            return dict(receipt=arena.recover(data.get('key')))
         for key, group in list(rooms.items()):
             for user, record in list(group.items()):
                 if now - record[0] > 45:
+                    arena.drop(key, record[1]['id'])
                     del group[user]
             if not group:
                 del rooms[key]
@@ -51,6 +56,7 @@ def sync_room(data):
         elif token not in group:
             raise ValueError('Vuelve a unirte a la sala.')
         elif action == 'leave':
+            arena.drop(code, group[token][1]['id'])
             del group[token]
             return {}
         else:
@@ -62,12 +68,18 @@ def sync_room(data):
         direction = pos.get('dir')
         group[token] = (now, dict(id=seat,x=pos['x'],y=pos['y'],
             dir=direction if direction in (0,1,2,3) else 0,look=look))
-        return dict(code=code,token=token,id=seat,
+        try:
+            game = arena.activity(code, seat, group, data.get('cmd', {}))
+            error = ''
+        except ValueError as ex:
+            error = str(ex)
+            game = arena.activity(code, seat, group, {})
+        return dict(code=code,token=token,id=seat, game=game, warning=error,
                     peers=[r[1] for k,r in group.items() if k != token])
 
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = {'index.html', 'overworld.js','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
+ASSETS = {'index.html', 'overworld.js','friends.js','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
           'icon-512.png', 'icon-maskable.png', 'icon.svg', 'version.json'}
 
 
@@ -78,7 +90,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 4096 or self.headers.get_content_type() != 'application/json':
+            if not 0 < length <= 16384 or self.headers.get_content_type() != 'application/json':
                 raise ValueError('Petición inválida.')
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):

@@ -1,7 +1,7 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V51
+POKÉMON EVOLVED · VALLE DE ALBA · V52
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta overworld.js, soundtrack.js, interiors.js e interiors.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para activar las salas, abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
 
 EXPLORACIÓN
@@ -36,7 +36,16 @@ En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interact
 MULTIJUGADOR
 En una red local de confianza, ejecuta server.py en un solo equipo. Los demás dispositivos de la misma red deben abrir la dirección de ese equipo, por ejemplo http://192.168.1.20:8090 si su IP local es 192.168.1.20.
 Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
-Hasta seis jugadores pueden explorar juntos. La sala sincroniza la posición y el aspecto de los personajes. Los encuentros, los combates, los objetos y el progreso son individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
+Hasta seis jugadores pueden explorar juntos. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
+
+ACTIVIDADES ENTRE AMIGOS
+Abre Multijugador dentro de la sala y elige una actividad y los números de jugador. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir o perder la conexión cancela una actividad sin terminar.
+
+Intercambiar o regalar. Cada participante ofrece monedas, un tipo de objeto con su cantidad y hasta un Pokémon del equipo con su objeto equipado. Puedes combinar las tres cosas. Para recibir un regalo presenta una oferta vacía. Revisa las dos ofertas antes de confirmar. Ambos deben confirmar y conservar espacio en la mochila y al menos un Pokémon consciente en un equipo de hasta seis.
+Usa una sola pestaña por partida. Las partidas se guardan en el navegador y pueden modificarse, así que juega con amigos de confianza. El servidor guarda recibos de las transferencias completadas en receipts.sqlite3. Mantén ese archivo en almacenamiento persistente y privado al actualizar. Si se corta la conexión al confirmar, vuelve a abrir la misma partida en el mismo servidor para recuperar el resultado.
+
+Combates amistosos. Cada persona elige un Pokémon consciente y comienza con PS y PP completos. Se puede jugar un duelo, elegir un aliado y dos rivales, o cooperar contra uno o dos salvajes del bioma del anfitrión. Si hay uno cerca se usará como primer rival. S1 y S2 son los salvajes.
+Selecciona objetivo y ataque. Se resuelve el turno por velocidad cuando todos los jugadores activos han elegido. Se aplican precisión, potencia, tipos y drenaje. Los demás efectos secundarios y los movimientos de estado se omiten. Proteger reduce el daño un 70 % y requiere un turno de descanso. Si pierdes a tu Pokémon puedes seguir viendo a tu aliado. No hay capturas, premios ni cambios de PS o PP en la aventura.
 
 PARTIDAS
 La partida guarda tu posición al detenerte. Abre Menú y elige Guardar y salir antes de cerrar el navegador.

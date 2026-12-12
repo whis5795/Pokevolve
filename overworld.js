@@ -873,6 +873,7 @@ const valley=(()=>{
   cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)
  }
  function close(){
+  if(modal===room&&friends.locked())return
   if(modal)modal.hidden=true
   modal=null;reset()
  }
@@ -970,7 +971,19 @@ const valley=(()=>{
   }
   message('Busca un espacio libre.')
  }
-  // Room memberships are scoped to this page. No trainer names, sprites or save data are sent.
+ const friends=Friends.create({
+  send(cmd){queued=cmd;if(!pending){clearTimeout(timer);sync()}},
+  notify(){message('Invitación recibida · Abre Multijugador',5000)},
+  visible:()=>modal===room,
+  wild(n){
+   const area=region(),lead=advSave.party.find(r=>makeStoryMon(r).hp>0)
+   return Array.from({length:n},(_,i)=>{
+    const lv=near&&!i?near.lv:clamp((lead?.lv||5)+2-i,1,100)
+    return storyEntry(near&&!i?near.species:wildSpeciesAt(area.poolKey||area.id,lv),lv)
+   })
+  }
+ })
+ let queued=null
  let membership=null,visitors=[],timer=null,epoch=0,pending=false
  const room=$('room46')
  function report(){
@@ -982,7 +995,7 @@ const valley=(()=>{
  }
  function leave(){
   const old=membership
-  epoch++;clearTimeout(timer);membership=null;visitors=[];pending=false
+  epoch++;clearTimeout(timer);membership=null;visitors=[];pending=false;queued=null;friends.clear()
   report()
   if(old)request('leave',old).catch(()=>{})
  }
@@ -1004,7 +1017,8 @@ const valley=(()=>{
   const code=$('roomCode46').value.trim().toUpperCase()
   if(!membership)$('message46').textContent='Conectando…'
   try{
-   const result=await request(action,membership||{code})
+   const cmd=queued;queued=null
+   const result=await request(action,membership?{...membership,cmd:cmd||{}}:{code})
    if(stamp!==epoch)return
    const {id,code:roomId,token}=result
    membership={id,code:roomId,token}
@@ -1015,11 +1029,12 @@ const valley=(()=>{
     return {...p,k:'peer',avatar:av,px:prev?.px??p.x,py:prev?.py??p.y}
    })
    report()
-   timer=setTimeout(()=>sync(),document.hidden?5000:210)
+   friends.update(result,!!cmd)
+   timer=setTimeout(()=>sync(),queued?0:document.hidden?5000:280)
   }catch(error){
    if(stamp!==epoch)return
    const reason=error.message==='Failed to fetch'?'No hay conexión con el servidor.':error.message
-   leave();$('message46').textContent=reason
+   leave();if(advSave.pending52)Friends.recover(()=>report());$('message46').textContent=reason
    if(modal!==room)message(reason)
   }finally{if(stamp===epoch)pending=false}
  }
@@ -1027,7 +1042,7 @@ const valley=(()=>{
  window.addEventListener('pagehide',leave)
  $('multi46').onclick=()=>{
   $('priceRally49').textContent=quote().label
-  popup('room46');$('message46').textContent='Exploración compartida';report()
+  popup('room46');$('message46').textContent='Exploración compartida';report();friends.paint()
  }
  $('closeRoom46').onclick=close
  $('host46').onclick=()=>sync('create')

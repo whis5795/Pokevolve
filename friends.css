@@ -1,0 +1,18 @@
+#valley #room46 .panel45{max-height:calc(100dvh - 32px);overflow:auto;width:min(100%,480px);font:600 14px/1.35 system-ui;color:#fff7df;overscroll-behavior:contain;touch-action:pan-y}
+#room46 [hidden],#friends52 :empty:is(small){display:none!important}
+#friends52{display:grid;gap:9px;margin-top:10px}
+#friends52 label{display:grid;gap:4px;min-width:0;color:#a8dfd6}
+#friends52 select,#friends52 input,#receipt52 button{min-width:0;width:100%;padding:9px;border-radius:9px;border:1px solid #729798;background:#fdf3d8;color:#133945;font:600 15px system-ui}
+#friends52 .grid52{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:6px}
+#friends52 .grid52:has(button){grid-template-columns:1fr 1fr;grid-auto-flow:row}
+#friends52 .card52{padding:8px;background:#1e4852;border-radius:11px;font-size:13px;overflow-wrap:anywhere}
+#friends52 .mine52{box-shadow:inset 0 0 0 2px #ffcf70}
+#friends52 i{display:block;image-rendering:pixelated;float:right;background-repeat:no-repeat}
+#friends52 progress{display:block;width:100%;height:10px;accent-color:#75e5a9}
+#friends52 small{font:500 13px/1.4 system-ui}
+#friends52 button{font:700 14px system-ui;min-height:39px;padding:7px}
+#friends52 .cancel52{background:#553947;color:#ffdbcb}
+#friends52 #note52,#friends52 .result52{color:#ffd077}
+#valley #multi46.invite52{outline:3px solid #ffd978}
+#receipt52{margin:auto;padding:24px;background:#123942;color:white;border:1px solid #a8dfd6;border-radius:14px;max-width:min(90%,350px)}
+#receipt52::backdrop{background:#071728dc}
