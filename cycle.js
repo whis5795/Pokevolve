@@ -16,7 +16,7 @@ const AlbaCycle=(()=>{
  }
  function description(){
   const ms=advSave.eggDue[0]-advSave.worldMs
-  if(ms<=0)return 'Listo para nacer. Deja un hueco en tu equipo y vuelve al valle.'
+  if(ms<=0)return 'Listo para nacer. Si el equipo está lleno, irá al PC.'
   const mins=Math.ceil(ms/60000)
   return 'Eclosión automática en '+Math.floor(mins/60)+' h '+mins%60+' min de exploración. Venta por 5.000 ₽.'
  }
@@ -41,19 +41,19 @@ const AlbaCycle=(()=>{
   light(true)
   if(advSave.worldMs-lastSave>=10000){lastSave=advSave.worldMs;persistAdventure()}
   if(!(advSave.eggDue[0]<=advSave.worldMs)||advSave.pending52||$('birth56').open)return false
-  if(advSave.party.length>=6){
-   if(!full)valley.message('¡El huevo se mueve! Haz sitio en tu equipo.',4500)
+  if(!AlbaPC.available()){
+   if(!full)valley.message('¡El huevo se mueve! Haz sitio en el PC.',4500)
    full=true;return false
   }
   if(full){$('hint45').hidden=true;full=false}
   const id=eggSpecies(),mon=storyEntry(id,1)
-  advSave.party.push(mon)
+  const destination=AlbaPC.receive(mon)
   advSave.bag.wildEgg--;advSave.eggDue.shift()
   for(const key of ['seenSpecies','caughtSpecies'])advSave[key]=[...new Set([...(advSave[key]||[]),id])]
   const xp=awardPlayer('hatch',20)
   persistAdventure()
   if(!online)pause()
-  reveal(id,xp,online)
+  reveal(id,xp,online,destination)
   return !online
  }
  function plaque(g,x,y){
@@ -65,7 +65,7 @@ const AlbaCycle=(()=>{
   g.fillStyle='#442c29';g.fillText(text,x,y-34)
   g.restore()
  }
- function reveal(id,xp,online){
+ function reveal(id,xp,online,destination){
   const box=$('birth56'),low=reducedFX()||matchMedia('(prefers-reduced-motion:reduce)').matches
   box.classList.toggle('still56',low)
   box.classList.remove('born56')
@@ -90,7 +90,7 @@ const AlbaCycle=(()=>{
   setTimeout(()=>{
    box.classList.add('born56')
    $('birthTitle56').textContent='¡Nació '+D[id-1][0]+'!'
-   $('birthText56').textContent='Nivel 1 · +'+xp+' EXP de entrenador'
+   $('birthText56').textContent=destination+' · +'+xp+' EXP'
    albaSound.cue('hatch')
    if(online){setTimeout(()=>box.close(),2400);return}
    setTimeout(()=>{$('back56').hidden=false;$('back56').focus()},low?100:950)

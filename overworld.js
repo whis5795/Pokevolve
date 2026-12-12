@@ -759,10 +759,49 @@ const valley=(()=>{
   }
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
   for(const [j,site] of sites.entries())dot(site,['#ffd966','#ff605e','#60cdeb'][j],3)
-  for(const peer of visitors)dot(peer,'#ce88ff',3)
-  rg.save();rg.translate(69,69);rg.rotate(CFG.firstPerson?yaw+Math.PI:-player.dir*Math.PI/2)
-  rg.beginPath();rg.moveTo(0,8);rg.lineTo(-6,-5);rg.lineTo(0,-3);rg.lineTo(6,-5);rg.closePath()
-  rg.fillStyle='#f54239';rg.fill();rg.strokeStyle='white';rg.lineWidth=2;rg.stroke();rg.restore()
+  drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
+ }
+ const arrowColors=['#ff514d','#37d5ff','#d392ff','#ffcc34','#53ee8c','#ff86c4']
+ function heading(q){
+  if(q===player&&CFG.firstPerson)return Math.atan2(sin(yaw),cos(yaw))
+  return q!==player&&Number.isFinite(q.heading)?q.heading:(2-q.dir)*Math.PI/2
+ }
+ function drawArrows(g,px,py,large){
+  const size=large?18:10,self=membership?.id||1
+  function arrow(q,x,y,id){
+   g.save();g.translate(x,y);g.rotate(heading(q));g.scale(size,size)
+   g.lineJoin='round'
+   g.beginPath();g.moveTo(0,-1.25);g.lineTo(.82,.88);g.lineTo(0,.48);g.lineTo(-.82,.88);g.closePath()
+   g.strokeStyle='#102637';g.lineWidth=.55;g.stroke()
+   g.strokeStyle='white';g.lineWidth=.24;g.stroke()
+   g.fillStyle=arrowColors[id-1];g.fill();g.restore()
+  }
+  const used=[[px(player),py(player)]]
+  for(const q of visitors){
+   const x=px(q),y=py(q)
+   if(x<0||x>=g.canvas.width||y<0||y>=g.canvas.height)continue
+   let u=x,v=y
+   // Separate overlapping markers, including players arriving on the same tile.
+   for(let i=0;i<12&&used.some(([a,b])=>dist(a-u,b-v)<size*2.2);i++){
+    const angle=(q.id+i)*Math.PI/3,r=size*(i<6?2.65:5.3)
+    u=clamp(x+r*cos(angle),size,g.canvas.width-size)
+    v=clamp(y+r*sin(angle),size,g.canvas.height-size)
+   }
+   used.push([u,v])
+   if(u!==x||v!==y){
+    g.save();g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle='#112c41';g.lineWidth=2;g.stroke();g.restore()
+   }
+   arrow(q,u,v,q.id)
+  }
+  arrow(player,px(player),py(player),self)
+  if(large){
+   $('players57').replaceChildren(...[self,...visitors.map(q=>q.id)].map(id=>{
+    const el=document.createElement('span')
+    el.style.setProperty('--marker',arrowColors[id-1])
+    el.textContent=id===self?'Tú'+(membership?' · J'+id:''):'J'+id
+    return el
+   }))
+  }
  }
  // Stitch chunks before applying a fractional scale or rotation. No visible edges
  // between separately rasterized rectangles, even at non-integer device zoom.
@@ -830,7 +869,7 @@ const valley=(()=>{
    g.strokeStyle='#fffdd7';g.lineWidth=2;g.strokeRect(p.x*T-6,p.y*T-6,12,12)
   }
   if(!model)all.push(...localWild,...partyActors())
-  all.push({x:player.x,y:player.y,k:'player'})
+  if(!model)all.push({x:player.x,y:player.y,k:'player'})
   all.sort((a,b)=>a.y-b.y||a.x-b.x)
   for(const o of all){
    const x=round(o.x*T),y=round(o.y*T)
@@ -909,7 +948,7 @@ const valley=(()=>{
  function setZoom(value){
   CFG.zoom=clamp(Number(value)||100,70,160)
   saveCfg()
-  if($('cfgZoom'))$('cfgZoom').value=CFG.zoom+'%'
+
   $('camVal').value=CFG.zoom+'%'
   if(panel.classList.contains('on')&&player){fit();draw(performance.now())}
  }
@@ -921,10 +960,11 @@ const valley=(()=>{
  CFG.fov=clamp(Number(CFG.fov)||80,55,105)
  function angleControls(){
   $('cam47').parentElement.hidden=!!CFG.firstPerson
+  $('sense57').parentElement.hidden=!CFG.firstPerson
   $('angle56').hidden=!CFG.firstPerson
   $('fov56').value=CFG.fov
   $('degrees56').textContent=CFG.fov+'°'
-  if($('cfgAngle56'))$('cfgAngle56').textContent=CFG.fov+'°'
+
  }
  function setFov(value){
   CFG.fov=clamp(Number(value)||80,55,105)
@@ -936,7 +976,6 @@ const valley=(()=>{
   CFG.firstPerson=enabled
   angleControls();saveCfg()
   if(!panel.classList.contains('on')||!player)return
-  $('look54').hidden=!CFG.firstPerson
   yaw=(2-player.dir)*Math.PI/2
   if(CFG.firstPerson)player.yaw=yaw
   else delete player.yaw
@@ -1147,7 +1186,7 @@ const valley=(()=>{
     yaw+=turn;yawDelta-=turn
    }
    if(keys.has('ArrowRight')||keys.has('ArrowLeft')){
-    yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*2.35
+    yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*2.35*CFG.sensitivity/100
     if(!drag?.steer)dx=Number(keys.has('d'))-Number(keys.has('a'))
    }
    player.yaw=yaw;player.dir=(2-round(yaw*2/Math.PI))&3
@@ -1284,13 +1323,8 @@ const valley=(()=>{
  }
 
  function pause(){
-  popup('pause45');angleControls()
-  $('first54').checked=!!CFG.firstPerson;$('look54').hidden=!CFG.firstPerson
-  $('pausetapMove').checked=!!CFG.tapMove
-  $('pausehideMovement').checked=!!CFG.hideMovement
-  $('pauseCoords').checked=CFG.coordinates
+  popup('pause45')
   $('priceHome49').textContent=quote().label
-  $('cam47').value=CFG.zoom;$('camVal').value=CFG.zoom+'%'
   $('info45').textContent=advSave.avatar.name+' · Nivel '+playerRank()+' · '+(advSave.playerXP||0)%100+'/100 EXP · $'+advSave.money+' · Hallazgo en '+Math.ceil(advSave.stepsToLoot)+' casillas'
  }
  function search(chosen){
@@ -1368,7 +1402,7 @@ const valley=(()=>{
   if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde server.py.')
   const look={}
   for(const o of OPTIONS)look[o.k]=advSave.avatar[o.k]
-  const data={...session,action,look,position:{x:player.x,y:player.y,dir:player.dir}}
+  const data={...session,action,look,position:{x:player.x,y:player.y,dir:player.dir,heading:heading(player)}}
   const response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Este alojamiento necesita el servidor de Pokevolve para jugar en grupo.')
   const result=await response.json()
@@ -1393,6 +1427,7 @@ const valley=(()=>{
     const prev=visitors.find(v=>v.id===p.id)
     return {...p,k:'peer',avatar:av,px:prev?.px??p.x,py:prev?.py??p.y}
    })
+   if(modal===$('atlas45')&&!scheduled){scheduled=true;requestAnimationFrame(paintMap)}
    report()
    friends.update(result,!!cmd)
    timer=setTimeout(()=>sync(),queued?0:document.hidden?5000:280)
@@ -1463,8 +1498,8 @@ const valley=(()=>{
   }else layout=backup
   moving=null;editing=false;panel.classList.remove('edit46');$('edit46').hidden=true
   applyLayout(false)
-  if(fromCfg)cfg(0)
-  else{close();controls()}
+  if(fromCfg){show('s_cfg');AlbaSettings.open(true,'controls')}
+  else{close();controls();pause();AlbaSettings.open(false,'controls')}
  }
  function collides(a,b){
   const x=a.getBoundingClientRect(),y=b.getBoundingClientRect()
@@ -1532,7 +1567,7 @@ const valley=(()=>{
   pad.style.left=round(drag.x-pad.offsetWidth/2)+'px'
   pad.style.top=round(drag.y-pad.offsetHeight/2)+'px'
  }
- $('layout46').onclick=editLayout
+
  $('save46').onclick=()=>stopEditing(true)
  $('undo46').onclick=()=>stopEditing(false)
  $('default46').onclick=()=>{layout={};applyLayout(false)}
@@ -1550,7 +1585,7 @@ const valley=(()=>{
  }
  view.onpointermove=e=>{
   if(look?.id===e.pointerId){
-   yawDelta+=(e.clientX-look.x)*Math.PI/Math.max(260,innerWidth*.52)
+   yawDelta+=(e.clientX-look.x)*CFG.sensitivity/100*Math.PI/Math.max(260,innerWidth*.52)
    look.x=e.clientX;return
   }
   if(drag?.id!==e.pointerId)return
@@ -1577,7 +1612,7 @@ const valley=(()=>{
  }
  view.onlostpointercapture=view.onpointercancel=e=>{if(look?.id===e.pointerId)look=null;if(drag?.id===e.pointerId)releaseStick()}
  addEventListener('keydown',e=>{
-  if(!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
+  if($('preferences57').open||!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
   const k=directionKey(e)
   if(modal===$('birth56'))return
   if(editing){if(k==='Escape')stopEditing(false);return}
@@ -1655,12 +1690,7 @@ const valley=(()=>{
    }
    if(abs(mx)<span/2&&abs(my)<span/2)mapLabel(px(0),py(0)-25,'Villa Alba')
   }
-  for(const peer of visitors){
-   const u=px(peer.x),v=py(peer.y)
-   if(u>=0&&u<640&&v>=0&&v<640)mapLabel(u,v,'J'+peer.id,'#723d91')
-  }
-  const x=px(player.x),y=py(player.y)
-  ac.beginPath();ac.arc(x,y,8,0,Math.PI*2);ac.fillStyle='#e64244';ac.fill();ac.strokeStyle='white';ac.lineWidth=3;ac.stroke()
+  drawArrows(ac,q=>px(q.x),q=>py(q.y),true)
   $('scale45').textContent=span.toLocaleString('es')+' × '+span.toLocaleString('es')+' casillas · '+(inside(mx,my)?'Villa Alba':trips[biome(mx,my)].name)
   $('minus45').disabled=!level;$('plus45').disabled=level===spans.length-1
  }
@@ -1696,5 +1726,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,message,editLayout,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
+ return {open,message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
 })()

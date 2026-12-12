@@ -104,7 +104,8 @@ const interior=(()=>{
    for(let i=0;i<5;i++){rect(80,24+i*6,97,1,'#99cfbf')}
    box(108,12,40,43,'#f46c61',edge);box(111,15,34,37,'#d14b54',white)
    rect(124,21,8,25,white);rect(116,29,24,9,white)
-   box(37,76,29,38,white);box(40,79,23,18,'#314b64');rect(44,83,15,7,'#529f9c')
+   box(37,76,29,38,white);box(40,79,23,18,'#314b64');rect(42,81,19,14,'#187d75')
+   g.fillStyle=white;g.font='bold 10px monospace';g.fillText('PC',45,92)
    rect(42,101,19,3,ink);rect(42,106,8,4,mint);rect(54,106,5,4,red)
    seats(15,131);seats(201,131);plant(20,98,26);plant(234,96,27)
    box(190,76,27,37,'#fff8dc');box(193,79,21,17,'#65b0c4');rect(196,81,14,3,white)
@@ -215,9 +216,14 @@ const interior=(()=>{
   if(reducedFX()){cancelAnimationFrame(raf);leaving=0;tripMenu()}
   else{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
  }
+ view.onclick=e=>{
+  if(!clinic||action||leaving)return
+  const x=e.offsetX*view.width/view.clientWidth,y=e.offsetY*view.height/view.clientHeight
+  if(x>=32&&x<=71&&y>=70&&y<=120)$('openPC57').click()
+ }
  $('out50').onclick=exit
  addEventListener('keydown',e=>{
-  if(!root.classList.contains('on'))return
+  if(!root.classList.contains('on')||$('pc57').open)return
   if(e.key==='Escape'&&e.target.id==='find55'&&e.target.value)return
   if(e.key==='Escape'&&!e.repeat){e.preventDefault();exit()}
  })
@@ -226,17 +232,20 @@ const interior=(()=>{
   function line(name,hp,max,icon,status){
    return '<article class="patient50">'+icon+'<div><div class="label50"><b>'+packEsc(name)+'</b><span>'+hp+' / '+max+'</span></div><div class="track50"><i style="width:'+hp/max*100+'%;background:'+(hp/max<.25?'#ff857c':hp/max<.6?'#ffd27a':'#71e0b7')+'"></i></div><small>'+status+'</small></div></article>'
   }
-  desk.innerHTML='<div class="bar50"><b>Estado del equipo</b><span>Atención gratuita</span></div><div class="list50" id="patients45">'+
+  desk.innerHTML='<div class="bar50"><b>Estado del equipo</b><button id="openPC57">▣　PC · Cajas</button></div><div class="list50" id="patients45">'+
    line(advSave.avatar.name,advSave.trainerHP,100,'<canvas id="trainer50" width="38" height="38"></canvas>','Entrenador · Vida')+
    list.map(m=>line(m.n,m.hp,m.mhp,'<div class="portrait50">'+(m.shiny?shinyMini(m.i):mini(m.i,3,3))+'</div>','Nv. '+m.lv+' · '+(!m.hp?'Debilitado':m.st?'Alterado':m.hp===m.mhp?'Salud completa':'Herido'))).join('')+
    '</div><button class="main50" id="heal45">Recuperar vida y curar equipo</button>'
   person($('trainer50').getContext('2d'),advSave.avatar,19,35,0,0,1.18)
+  $('openPC57').onclick=()=>{
+   if(!action&&!leaving)AlbaPC.open(patients)
+  }
   $('heal45').onclick=heal
  }
  function heal(){
   if(action||leaving)return
   started=performance.now();action='heal'
-  $('out50').disabled=true
+  $('out50').disabled=true;$('openPC57').disabled=true
   const b=$('heal45');b.disabled=true;b.textContent='Recuperando al equipo…'
   albaSound.cue('heal')
   advSave.trainerHP=100;advSave.regenIn=5;healStoryTeam()

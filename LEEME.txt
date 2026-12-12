@@ -1,7 +1,7 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V56
+POKÉMON EVOLVED · VALLE DE ALBA · V57
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para activar las salas, instala Node.js 18 o posterior (comando node), abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
 
 EXPLORACIÓN
@@ -13,12 +13,17 @@ Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida q
 
 RELOJ DE VILLA ALBA
 El cartel de la plaza indica el día. Mañana, Día, Tarde y Noche duran 15 minutos cada una. Solo cuenta el tiempo en el valle con la pestaña visible. Los menús, interiores, combates, la pausa y el tiempo fuera de la partida no avanzan el reloj.
-Los huevos necesitan cuatro días completos (cuatro horas de exploración) desde su obtención. Los huevos anteriores a esta versión empiezan a incubarse al cargar la partida. Si tu equipo está lleno, el huevo espera a que haya espacio. En solitario, la aventura se detiene hasta que pulses Continuar. En una sala verás una animación pequeña sin interrumpir el juego.
+Los huevos necesitan cuatro días completos (cuatro horas de exploración) desde su obtención. Los huevos anteriores a esta versión empiezan a incubarse al cargar la partida. Si el equipo está lleno, el recién nacido va al PC. Si tampoco queda espacio en el PC, el huevo espera sin perder su progreso. En solitario, la aventura se detiene hasta que pulses Continuar. En una sala verás una animación pequeña sin interrumpir el juego.
 
 ENCUENTROS Y VIDA
 Los Pokémon salvajes se quedan fuera de Villa Alba. Si se juntan muchos, algunos se alejan. Busca también a Pichu, Cleffa, Igglybuff, Tyrogue, Smoochum, Elekid, Magby, Happiny, Mime Jr. y Munchlax. Los legendarios, singulares y otras familias especiales quedan fuera de los encuentros normales.
 Arcanine, Nidoking, Gengar, Rhydon y Gyarados llevan una señal roja. Si permaneces cerca durante tres segundos, empiezan a perseguirte. Acércate y pulsa la mano para combatir o corre para dejarlos atrás. Puedes usar Huir durante el combate.
 Cada golpe durante la persecución resta 20 de tus 100 puntos de vida. El Centro Pokémon recupera tu vida y cura al equipo. Si quedas noqueado, vuelves a la plaza con la vida completa y conservas a tus Pokémon y la mitad del dinero, redondeada hacia abajo. Pierdes los objetos de la mochila y los que lleve equipados tu equipo.
+
+PC DE VILLA ALBA
+En el Centro Pokémon toca el terminal o el botón PC · Cajas. Hay 30 cajas de 8 × 8 casillas. Al completar el equipo de seis, las capturas y los recién nacidos van a la primera casilla libre de la caja seleccionada. Si está llena, se busca en las siguientes. No se gastan Balls si no queda ningún espacio.
+Toca un miembro del equipo y elige Depositar. Puedes cambiar de caja antes de elegir destino. Las casillas ocupadas intercambian su contenido. Mantén al menos un compañero capaz de combatir. Al tocar un Pokémon del PC puedes retirarlo, moverlo, intercambiarlo, protegerlo, darle o quitarle objetos y confirmar su liberación. Los objetos de los liberados regresan a la mochila.
+Las cajas se incluyen en las copias exportadas de la partida.
 
 HALLAZGOS Y ESTABLECIMIENTOS
 Cada 750 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
@@ -41,18 +46,18 @@ Se ha reducido un 20 % la probabilidad de ocupar cada punto de aparición. Las t
 
 CONTROLES
 El joystick aparece en el punto de arrastre y vuelve a la posición configurada al levantar el dedo. Los avisos se agrupan arriba, bajo los botones en vertical.
-Activa Primera persona en el menú de pausa. En esta vista las copas de los árboles son más altas. Ajusta el campo de visión (FOV) entre 55° y 105° sobre el eje más largo de la pantalla. Empieza en 80° y es independiente del zoom clásico. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
+En Ajustes > Cámara puedes activar Primera persona y graduar la sensibilidad del giro del 25 % al 200 % (inicialmente 100 %). En esta vista las copas de los árboles son más altas. Ajusta el campo de visión (FOV) entre 55° y 105° sobre el eje más largo de la pantalla. Empieza en 80° y es independiente del zoom clásico. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
 La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 22 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
 Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
-Para mover los botones, abre Menú > Ajustes de controles, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
+Para mover los botones, abre Menú > Ajustes > Controles > Organizar botones en pantalla, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
 En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interactuar.
 
 MULTIJUGADOR
 En una red local de confianza, ejecuta server.py en un solo equipo. Los demás dispositivos de la misma red deben abrir la dirección de ese equipo, por ejemplo http://192.168.1.20:8090 si su IP local es 192.168.1.20.
 Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
-Hasta seis jugadores pueden explorar juntos. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
+Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
 
 ACTIVIDADES ENTRE AMIGOS
 Abre Multijugador dentro de la sala y elige una actividad y los números de jugador. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir o perder la conexión cancela una actividad sin terminar.

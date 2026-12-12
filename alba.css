@@ -1,0 +1,117 @@
+/* Menús del valle */
+dialog.alba57{box-sizing:border-box;position:fixed;inset:0;margin:auto;max-width:none;max-height:96dvh;width:min(94vw,760px);padding:0;border:2px solid #6e9b98;border-radius:23px;overflow:hidden;color:#fff6db;background:#102e3b;box-shadow:0 12px 0 #061e2b,0 24px 85px #00151bc4;font:600 15px/1.35 system-ui,sans-serif;text-align:left;color-scheme:dark}
+dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
+.alba57 *{box-sizing:border-box;margin:0}
+.alba57 [hidden]{display:none!important}
+.alba57 header,.alba57 footer,.alba57 nav,.head57{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.alba57 header{position:relative;padding:14px 20px;background:linear-gradient(100deg,#164553,#328481);border-bottom:3px solid #eec67d;overflow:hidden;isolation:isolate}
+.alba57 header small{font:850 10px system-ui;color:#9ff1cb;letter-spacing:.2em}
+.alba57 h2{font:850 24px/1.1 system-ui;color:#fff4d3}
+.alba57 button,.alba57 select,#indoor50 #openPC57{color:#f4fbf1;background:#254b59;border:1px solid #537d83;border-radius:11px;min-height:40px;cursor:pointer;padding:7px 12px;font:700 14px/1.25 system-ui;touch-action:manipulation}
+.alba57 select{appearance:auto;min-width:0}
+.alba57 button:enabled:hover{border-color:#ffc875;filter:brightness(1.14)}
+.alba57 button:active{transform:translateY(1px)}
+.alba57 button:disabled{opacity:.48;cursor:default}
+.alba57 :focus-visible{outline:3px solid #f7ac3b;outline-offset:-2px}
+.alba57 header button{background:#0e3444db}
+.alba57 small,.alba57 p{display:block;font:550 13px/1.4 system-ui;color:#bad6d9}
+.hills57{position:absolute;bottom:0;right:0;height:100%;z-index:-1}
+#preferences57[open]{display:flex;flex-direction:column;height:min(92dvh,575px)}
+.prefBody57{display:grid;grid-template-columns:168px 1fr;min-height:0;flex:1}
+.prefBody57 nav{padding:16px 10px;background:#0a2431;flex-direction:column;justify-content:flex-start}
+.prefBody57 nav button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;border:1px solid transparent;background:transparent;color:#b9d7dd}
+.prefBody57 nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.prefBody57 nav button[aria-pressed=true],#indoor50 #openPC57,#layout46{background:#99e5c6;color:#123841;border-color:#b2f5d8;box-shadow:inset 0 -3px #30725a40}
+.prefBody57 main,.storage57,.card57{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#628e8f transparent}
+.prefBody57 section{display:grid;gap:10px;padding:16px}
+.prefBody57 h3{font:800 17px system-ui;color:#ffda92}
+.prefBody57 label{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #38616b;padding:13px 14px;background:#1a404e;border-radius:14px;font-weight:740;cursor:pointer}
+.prefBody57 label small{margin-top:3px}
+.prefBody57 label.slider57{display:grid;grid-template-columns:1fr auto;gap:3px}
+.slider57 input,.slider57 small{grid-column:1/-1}
+.slider57 output{color:#ffdf9f;font-weight:800;min-width:56px;text-align:center}
+.slider57 input{width:100%;height:25px;accent-color:#ffce73;touch-action:none;cursor:pointer}
+.prefBody57 input[type=checkbox]{appearance:none;border-radius:18px;width:48px;height:28px;padding:3px;background:#43606a;border:1px solid #78959d;flex:none;cursor:pointer}
+.prefBody57 input[type=checkbox]:before{display:block;content:'';width:20px;height:20px;border-radius:50%;background:#fff9dd;box-shadow:0 1px 3px #13232a88}
+.prefBody57 input:checked{background:#138467;border-color:#88e3bc}
+.prefBody57 input:checked:before{margin-left:auto}
+.alba57 footer{padding:10px 16px;border-top:1px solid #335866;background:#12323f}
+#done57{background:#ffdb90;color:#173844;padding-inline:24px;box-shadow:inset 0 -3px #d9a45c}
+#pc57{width:min(96vw,700px)}
+#pc57[open]{display:flex;flex-direction:column}
+.storage57{display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,29%);gap:14px;padding:14px}
+.storage57 main{min-width:0}
+.storage57 nav{margin-bottom:10px}
+#box57{flex:1;text-align:center;color:#ffdf98}
+#cells57{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;border-radius:14px;padding:6px;background:#0b2835}
+#pc57 .slot57{display:grid;place-items:center;position:relative;min-height:0;aspect-ratio:1;border-radius:8px;padding:0;border:1px solid #598583;background:#214957}
+#pc57 .slot57 .mn{position:relative!important;left:0!important;top:0!important;flex:none;transform:none}
+#pc57 .slot57.filled57,#pcTeam57 .slot57,.head57 .slot57{background:#ffefc9;color:#163544;box-shadow:inset 0 -3px #c7a778;border-color:#f4d195}
+#pc57 .slot57.chosen57{background:#9de6b7;border-color:#ffffff;box-shadow:inset 0 0 0 3px #189b80}
+#pc57 .slot57 i,#pc57 .slot57 em{position:absolute;right:0;bottom:0;background:#123543;color:#97eddb;font:800 10px system-ui;border-radius:40%;padding:0 2px}
+#pc57 .slot57 em{inset:0 auto auto 0;color:gold}
+#pcTeamTitle57{display:block;padding:9px 0;color:#ffdc8c}
+#pcTeam57{display:grid;gap:5px}
+#pc57 #pcTeam57 button{display:flex;gap:6px;aspect-ratio:auto;padding:4px 6px;text-align:left;min-height:45px}
+#pcTeam57 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pcTeam57 small{color:#39605e}
+#pcNote57{padding:10px 0}
+#sheet57{position:absolute;inset:0;display:grid;place-items:center;padding:10px;background:#041b2ccc;backdrop-filter:blur(4px);grid-template-rows:minmax(0,1fr)}
+.card57{max-height:100%;width:min(100%,406px);background:#173947;border:1px solid #739c9d;border-radius:17px;padding:15px;display:grid;gap:12px}
+.head57{justify-content:start}
+.head57 .slot57{width:46px;flex:none}
+.options57{display:grid;gap:7px;grid-template-columns:1fr 1fr}
+.options57 button{display:flex;justify-content:center;align-items:center;gap:5px;padding:7px}
+.options57 .bag-art,.options57 .bag-art svg{width:30px;height:30px}
+.options57 .warn57{color:#ffc5b9;background:#532f3b;border-color:#b86666}
+.card57 .back57{color:#123841;background:#9fe0c7}
+@media(max-width:600px){
+ .hills57{right:-30px;height:80%;opacity:.74}
+ .alba57 header{padding:12px 14px}
+ .prefBody57{display:flex;flex-direction:column}
+ .prefBody57 nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px}
+ .prefBody57 nav button{flex-direction:column;gap:3px;padding:7px 1px;font-size:12px}
+ .prefBody57 section{padding:12px}
+ .prefBody57 label{padding:11px}
+ .storage57{display:block;padding:9px}
+ #cells57{gap:2px;padding:4px}
+ #pcTeam57{grid-template-columns:repeat(6,1fr)}
+ #pc57 #pcTeam57 button{justify-content:center;padding:0}
+ #pcTeam57 span{display:none}
+ #pcNote57{padding:6px 0}
+}
+@media(max-width:345px){#pc57 .slot57 .mn{transform:scale(.82);margin:-3px}}
+@media(max-height:535px) and (min-width:601px){
+ .alba57 header{padding:6px 12px}
+ .alba57 header small{display:none}
+ .alba57 h2{font-size:19px}
+ .alba57 footer{padding:5px 12px}
+ .prefBody57 nav{overflow:auto;padding:6px;gap:3px}
+ .prefBody57 nav button{min-height:38px}
+ .prefBody57 section{padding:9px;gap:6px}
+ .prefBody57 label{padding:8px 10px}
+ .storage57{grid-template-columns:minmax(0,1fr) 40%;padding:8px;gap:10px}
+ #pcTeam57{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .storage57 aside{position:sticky;top:0;align-self:start}
+ #pc57 #pcTeam57 button{font-size:11px}
+ .storage57 nav{position:sticky;top:0;background:#102e3b;z-index:2}
+}
+#players57{display:flex;gap:5px;flex-wrap:wrap}
+#players57 span{background:#0a2331;border-radius:6px;padding:3px 6px;font:700 13px system-ui}
+#players57 span:before{content:'➤';color:var(--marker);margin-right:5px}
+#pc57 #pcTeam57 .slot57,#pc57 .head57 .slot57{background:#ffefc9;color:#163544}
+#pc57 #pcTeam57 .chosen57{background:#9de6b7}
+#pc57 .slot57{cursor:pointer}
+#pc57 .back57{text-align:center}
+#preferences57[open]{height:min(94dvh,665px)}
+@media(min-width:601px) and (max-height:500px){
+ #pc57 .storage57 main{max-width:calc(96dvh - 126px);width:100%;justify-self:center}
+ #pc57 .storage57{grid-template-columns:1fr 45%}
+ #pc57 .slot57 .mn{transform:scale(.78);margin:-5px}
+ #pc57 #cells57{gap:1px;padding:3px}
+ #pc57 .storage57 nav{margin-bottom:5px}
+}
+@media(max-height:535px){
+ #box57{font-size:13px;padding:4px}
+ #pc57 nav button{padding:4px 8px}
+}

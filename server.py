@@ -66,8 +66,11 @@ def sync_room(data):
             'gender','skin','hair','eyes','shirt','pants','shoe','hat','style',
             'outfit','accessory','bag') and type(v) is int and 0 <= v < 64} if isinstance(avatar,dict) else {}
         direction = pos.get('dir')
+        heading = pos.get('heading')
+        if type(heading) not in (int, float) or not -3.142 <= heading <= 3.142:
+            heading = None
         group[token] = (now, dict(id=seat,x=pos['x'],y=pos['y'],
-            dir=direction if direction in (0,1,2,3) else 0,look=look))
+            dir=direction if direction in (0,1,2,3) else 0,heading=heading,look=look))
         try:
             game = arena.activity(code, seat, group, data.get('cmd', {}))
             error = ''
@@ -79,7 +82,7 @@ def sync_room(data):
 
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = {'index.html', 'overworld.js','friends.js','battle.js','items.js','cycle.js','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
+ASSETS = {'index.html', 'overworld.js','friends.js','battle.js','items.js','cycle.js','pc.js','settings.js','alba.css','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
           'icon-512.png', 'icon-maskable.png', 'icon.svg', 'version.json'}
 
 
