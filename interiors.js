@@ -218,6 +218,7 @@ const interior=(()=>{
  $('out50').onclick=exit
  addEventListener('keydown',e=>{
   if(!root.classList.contains('on'))return
+  if(e.key==='Escape'&&e.target.id==='find55'&&e.target.value)return
   if(e.key==='Escape'&&!e.repeat){e.preventDefault();exit()}
  })
  function patients(){
@@ -257,45 +258,71 @@ const interior=(()=>{
    notice('¡Vida, PS y PP al máximo!')
   },reducedFX()?120:1610)
  }
- const stock=[...new Set([...Object.values(SHOP_STOCK).flat(),...trips.flatMap(t=>t.loot)])].filter(k=>STORY_ITEMS[k]?.price)
- const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT'}
+ const basic=[...new Set([...Object.values(SHOP_STOCK).flat(),...trips.flatMap(t=>t.loot),'revive'])]
+ const unlocks=['mtcut','mtsurf',...Object.keys(STORY_ITEMS)
+  .filter(k=>!basic.includes(k)&&packType(k)!=='material'&&!['mtcut','mtsurf'].includes(k))
+  .sort((a,b)=>STORY_ITEMS[a].price-STORY_ITEMS[b].price)]
+ const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT',material:'Materiales'}
+ function stock(){
+  const end=Math.min(unlocks.length,2*(playerRank()-1))
+  return [...unlocks.slice(0,end).reverse(),...basic]
+ }
  function price(k){return mode==='buy'?STORY_ITEMS[k].price:sellUnit(k)}
  function maxUnits(k){
   const bag=advSave.bag[k]||0
   return mode==='buy'?Math.min(999-bag,Math.floor(advSave.money/price(k))):bag
  }
  function store(){
-  desk.innerHTML='<div class="bar50"><div class="modes50"><button id="buy50">Comprar</button><button id="sell50">Vender</button></div><b id="money50"></b></div><div class="cats50" id="cats50"></div><div class="list50" id="wares50"></div>'
-  function tab(v){mode=v;category='all';inventory()}
+  desk.innerHTML=`<div class="bar50"><div class="modes50"><button id="buy50">Comprar</button><button id="sell50">Vender</button></div><b id="money50"></b></div>
+   <div class="tools55">
+    <input type="search" id="find55" placeholder="Buscar objeto" aria-label="Buscar objeto" autocomplete="off">
+    <select id="category55" aria-label="Categoría"></select>
+    <select id="order55" aria-label="Ordenar artículos"><option value="new">Novedad</option><option value="low">Precio ↑</option><option value="high">Precio ↓</option><option value="name">A – Z</option></select>
+   </div>
+   <small role="status" id="countItems55"></small>
+   <div class="list50" id="wares50" role="group" aria-label="Artículos"></div>`
+  function tab(v){mode=v;category='all';$('find55').value='';inventory()}
   $('buy50').onclick=()=>tab('buy');$('sell50').onclick=()=>tab('sell')
+  $('category55').onchange=e=>{category=e.target.value;inventory()}
+  $('order55').onchange=()=>inventory()
+  $('find55').oninput=()=>inventory()
   inventory()
  }
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const coins=n=>n.toLocaleString('es-ES')+' ₽'
  function inventory(restore=false){
-  const list=$('wares50'),cats=$('cats50'),scroll=restore?list.scrollTop:0
-  const buy=mode==='buy'
-  const keys=buy?stock:bagOwnedKeys().filter(k=>sellUnit(k)>0)
+  const list=$('wares50'),cats=$('category55'),scroll=restore?list.scrollTop:0
+  const buy=mode==='buy',keys=buy?stock():bagOwnedKeys().filter(k=>sellUnit(k)>0)
   const filters=Object.keys(types).filter(k=>k==='all'||keys.some(id=>packType(id)===k))
   if(!filters.includes(category))category='all'
-  $('money50').textContent='$'+advSave.money
+  $('money50').textContent=coins(advSave.money)
+  $('money50').setAttribute('aria-label','Saldo de '+advSave.money+' pokémonedas')
   $('buy50').setAttribute('aria-pressed',String(buy))
   $('sell50').setAttribute('aria-pressed',String(!buy))
-  cats.replaceChildren(...filters.map(k=>{
-   const b=actButton(types[k],()=>{category=k;inventory()})
-   b.setAttribute('aria-pressed',String(category===k));return b
-  }))
-  cats.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})
-  list.replaceChildren()
-  for(const k of keys){
-   if(category!=='all'&&packType(k)!==category)continue
-   const item=STORY_ITEMS[k],b=actButton('',()=>order(k,b),'ware50')
-   b.dataset.key=k
-   b.innerHTML=itemIconArt(k)+'<div><b>'+packEsc(item.n)+'</b><small>En mochila · '+(advSave.bag[k]||0)+'</small></div><strong>$'+price(k)+'</strong>'
+  cats.replaceChildren(...filters.map(k=>new Option(types[k],k)))
+  cats.value=category
+  const query=normalize($('find55').value.trim()),sort=$('order55').value
+  const results=keys.filter(k=>(category==='all'||packType(k)===category)&&normalize(STORY_ITEMS[k].n).includes(query))
+  if(sort==='name')results.sort((a,b)=>STORY_ITEMS[a].n.localeCompare(STORY_ITEMS[b].n,'es'))
+  if(sort==='low'||sort==='high')results.sort((a,b)=>(price(a)-price(b))*(sort==='low'?1:-1))
+  const rank=playerRank(),next=unlocks.slice(2*(rank-1),2*rank)
+  const fresh=new Set(buy&&rank>1?unlocks.slice(2*(rank-2),2*(rank-1)):[])
+  $('countItems55').textContent=buy&&!query&&category==='all'?
+   (next.length?'En nivel '+(rank+1)+'  ·  '+next.map(k=>STORY_ITEMS[k].n).join(' y '):'Catálogo completo'):
+   results.length+(results.length===1?' artículo':' artículos')
+  const shelf=document.createDocumentFragment()
+  for(const k of results){
+   const item=STORY_ITEMS[k],b=actButton('',()=>order(k,b),'ware50'),owned=advSave.bag[k]||0
+   b.dataset.key=k;b.dataset.type=packType(k)
+   b.setAttribute('aria-label',(fresh.has(k)?'Nuevo. ':'')+item.n+', '+price(k)+' pokémonedas. En mochila '+owned+(buy&&price(k)>advSave.money?'. Saldo insuficiente':''))
+   b.innerHTML=itemIconArt(k)+'<span class="tag55">'+(fresh.has(k)?'Nuevo':types[packType(k)])+'</span><b>'+packEsc(item.n)+'</b><span class="price55"><strong>'+coins(price(k))+'</strong><span title="En mochila">×'+owned+'</span></span>'
+   if(fresh.has(k))b.classList.add('fresh55')
    if(!maxUnits(k))b.classList.add('costly50')
-   list.append(b)
+   shelf.append(b)
   }
-  if(!list.children.length)list.append(actNode('p','empty50','No tienes objetos para vender.'))
-  list.scrollTop=scroll
-  if(!restore)motion(list,[{opacity:.2,transform:'translateY(8px)'},{opacity:1,transform:'none'}])
+  if(!results.length)shelf.append(actNode('p','empty50',query?'Sin coincidencias. Prueba otro nombre.':'No tienes objetos para vender.'))
+  list.replaceChildren(shelf);list.scrollTop=scroll
+  if(!restore&&!query)motion(list,[{opacity:.5,transform:'translateY(4px)'},{opacity:1,transform:'none'}],160)
  }
  function closeOrder(focus=true){
   dialog.hidden=true;selected=null
@@ -306,7 +333,7 @@ const interior=(()=>{
   if(leaving)return
   previous=b;selected=k;amount=1
   const item=STORY_ITEMS[k],buy=mode==='buy',max=maxUnits(k)
-  dialog.innerHTML='<section><div class="summary50">'+itemIconArt(k)+'<div><h2 id="orderName50">'+packEsc(item.n)+'</h2><small>$'+price(k)+' por unidad · Tienes '+(advSave.bag[k]||0)+'</small></div></div><p>'+packEsc(item.desc||ITEM_META[k]?.hint||'')+'</p>'+
+  dialog.innerHTML='<section><div class="summary50">'+itemIconArt(k)+'<div><h2 id="orderName50">'+packEsc(item.n)+'</h2><small>'+coins(price(k))+' por unidad · Tienes '+(advSave.bag[k]||0)+'</small></div></div><p>'+packEsc(item.desc||ITEM_META[k]?.hint||'')+'</p>'+
    (max?'<div class="units50"><button aria-label="Restar" id="less50">−</button><input id="count50" type="number" inputmode="numeric" aria-label="Cantidad" min="1" max="'+max+'" value="1"><button id="more50" aria-label="Sumar">+</button><button id="max50">Máx.</button></div><div class="bill50" id="total50" aria-live="polite"></div>':'<p class="short50">'+(advSave.bag[k]>=999?'No hay espacio para más.':'Dinero insuficiente.')+'</p>')+
    '<div class="actions50"><button id="close50">Cancelar</button>'+(max?'<button class="main50" id="trade50">'+(buy?'Comprar':'Vender')+'</button>':'')+'</div></section>'
   $('notice50').hidden=true;dialog.hidden=false;desk.inert=true;root.querySelector('header').inert=true
@@ -318,21 +345,24 @@ const interior=(()=>{
    $('count50').value=amount;$('less50').disabled=amount===1
    $('more50').disabled=$('max50').disabled=amount===max
    const cost=price(k)*amount
-   $('total50').innerHTML='<b>Total · $'+cost+'</b><span>Saldo final · $'+(advSave.money+(buy?-cost:cost))+'</span>'
+   $('total50').innerHTML='<b>Total · '+coins(cost)+'</b><span>Saldo final · '+coins(advSave.money+(buy?-cost:cost))+'</span>'
   }
   count(1)
   $('count50').oninput=e=>{if(e.target.value!=='')count(e.target.value)}
   $('count50').onchange=e=>count(e.target.value)
   $('max50').onclick=()=>count(max);$('less50').onclick=()=>count(amount-1);$('more50').onclick=()=>count(amount+1)
   $('trade50').onclick=()=>{
-   if(selected!==k||action||amount>maxUnits(k))return
+   if(selected!==k||action||amount>maxUnits(k)||(buy&&!stock().includes(k)))return
    const n=amount*(buy?1:-1)
    advSave.money-=price(k)*n;advSave.bag[k]+=n
+   const xp=awardPlayer(mode,2+Math.min(4,Math.floor(price(k)*amount/1500)))
    persistAdventure();refreshQuickItems()
    action=buy?'purchase':'sale';started=performance.now()
    albaSound.cue(action);closeOrder(false);inventory(true)
+   const target=desk.querySelector('[data-key="'+k+'"]')||$('find55')
+   target.focus({preventScroll:true})
    motion($('money50'),[{transform:'scale(1.18)',color:'#ffffff'},{transform:'scale(1)',color:'#ffda87'}])
-   notice((buy?'Compraste ':'Vendiste ')+item.n+' ×'+amount)
+   notice((buy?'Compraste ':'Vendiste ')+item.n+' ×'+amount+' · +'+xp+' EXP')
    const stamp=started
    setTimeout(()=>{if(started===stamp)action=''},reducedFX()?0:540)
   }

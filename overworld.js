@@ -100,7 +100,13 @@ const valley=(()=>{
  place(-8,4,'flowers');place(-5,4,'flowers');place(8,4,'flowers');place(9,8,'flowers')
  const inside=(x,y)=>Math.max(abs(x),abs(y))<=wall
  function pool(x,y){return ((x-6.6)/2.75)**2+((y-6)/2.28)**2<1}
+ const trees=new Set(['oak','cherry','amber','pine','willow','palm','snow'])
  function field(x,y){
+  const tile=naturalTile(x,y)
+  if(trees.has(tile.object)&&advSave?.timber?.[x+','+y])return {i:tile.i,object:'stump',solid:false}
+  return tile
+ }
+ function naturalTile(x,y){
   const city=inside(x,y),i=city?0:biome(x,y),h=hash(x,y,11),a=abs(x),b=abs(y)
   const path=a<2||b<2||(city&&(abs(a-6)<2&&y>=-4&&y<0||dist(x,y)<3.3))
   if(city){
@@ -245,11 +251,15 @@ const valley=(()=>{
   }
  }
  function sprite(k,s){
-  if(['oak','cherry','amber','pine','willow','palm','snow'].includes(k))return plant(k,s)
+  if(trees.has(k))return plant(k,s)
   if(k==='center'||k==='shop')return house(k==='center')
   if(k==='wall'||k==='tower')return masonry(k==='tower',s)
   shadow(1,1,7,3)
   switch(k){
+   case 'stump':
+    r(-5,-4,11,6,'#663c2b');r(-3,-3,2,5,'#ad6740')
+    oval(0,-4,6,3,'#794527');oval(0,-4,5,2,'#f6c279');oval(0,-4,2,1,'#bd793a')
+    return
    case 'board':
     for(const x of [-10,10]){r(x-2,-19,5,21,ink);r(x-1,-19,2,20,'#b47741')}
     r(-16,-27,33,23,ink);r(-15,-26,31,21,brown);r(-13,-24,27,17,'#ffe298')
@@ -391,10 +401,10 @@ const valley=(()=>{
   const id=by*(HALF*2/B)+bx
   let tile=chunks.get(id)
   if(tile){chunks.delete(id);chunks.set(id,tile);return tile}
-  const ground=canvas(B*T,B*T),objects=[],water=[]
+  const ground=canvas(B*T,B*T),brush=ground.getContext("2d"),objects=[],water=[]
   for(let j=0;j<B;j++)for(let i=0;i<B;i++){
    const x=bx*B+i,y=by*B+j,t=field(x,y)
-   c=ground.getContext('2d')
+   c=brush
    c.setTransform(1,0,0,1,i*T,j*T)
    paintTile(x,y,t)
    if(t.object)objects.push({x,y,k:t.object,pic:stamp(t.object,floor(hash(x,y)*3))})
@@ -423,7 +433,7 @@ const valley=(()=>{
    message('Sin resistencia · Recupera el aliento',1800)
   }
   if(advSave.stamina>=50)tired=false
-  box.hidden=!sprinting||tired
+  if(box.hidden!==(!sprinting||tired))box.hidden=!sprinting||tired
   if(!box.hidden){
    bar.value=advSave.stamina
    bar.style.setProperty('--energy',advSave.stamina<20?'#ff8a54':'#ffdf76')
@@ -469,7 +479,20 @@ const valley=(()=>{
  const inTown=(x,y)=>inside(round(x),round(y))
  const gap=o=>dist(player.x-o.x,player.y-o.y)
  const canReach=o=>!inTown(player.x,player.y)&&gap(o)<=2.25
- const roamingTile=(x,y,water)=>!inside(x,y)&&legal(x,y)&&afloat(x,y)===water
+ // Several creatures can search the same corridor within one frame.
+ const passages=new Map()
+ function roamingTile(x,y,water){
+  if(inside(x,y)||x< -HALF||x>=HALF||y< -HALF||y>=HALF)return false
+  const key=y*SIZE+x
+  let kind=passages.get(key)
+  if(kind===undefined){
+   const t=field(x,y)
+   kind=t.solid?0:t.water?2:1
+   if(passages.size>=8192)passages.clear()
+   passages.set(key,kind)
+  }
+  return kind===(water?2:1)
+ }
  function residents(bx,by){
   const group=[]
   for(let i=0;i<4;i++)for(let j=0;j<9;j++){
@@ -570,13 +593,13 @@ const valley=(()=>{
   yaw=0;Object.assign(player,{x:0,y:1.4,dir:2,yaw:0})
   advSave.trip='brush'
   for(const creature of travelers)withdraw(creature,30000)
-  localWild=[];near=null;lastRadar=-1;lastMessage=0
+  localWild=[];near=null;lastRadar=-1;lastMessage=0;$('hint45').hidden=true
   $('alarm47').hidden=true
   $('loss47').textContent=D[o.species-1][0]+' te alcanzó. Regresaste a la plaza con toda la vida. Perdiste los objetos de la mochila, los equipados y $'+(balance-advSave.money)+'. Te quedan $'+advSave.money+'.'
   refreshQuickItems();popup('ko47')
  }
  function wander(dt){
-  const x=player.x,y=CFG.firstPerson?player.y:cameraY(),w=CFG.firstPerson?17:view.clientWidth/(ratio*T*2),h=CFG.firstPerson?17:view.clientHeight/(ratio*T*2)
+  const x=player.x,y=CFG.firstPerson?player.y:cameraY(),w=CFG.firstPerson?17:viewportW/(ratio*T*2),h=CFG.firstPerson?17:viewportH/(ratio*T*2)
   const visible=(a,b)=>abs(a-x)<=w+.8&&b>=y-h-.4&&b<=y+h+1.8
   const now=performance.now(),safe=inTown(player.x,player.y),boat=afloat(player.x,player.y)
   const active=new Set(travelers),seen=[]
@@ -671,31 +694,46 @@ const valley=(()=>{
   }
   g.restore()
  }
+ const poses=new Map()
  function explorer(g,x,y,actor,avatar,step){
   const boat=afloat(actor.x,actor.y)
   c=g;shadow(x,y,boat?15:8,3)
-  person(g,avatar,x,y-(boat?4:0),actor.dir,step,1)
+  if(actor===player){
+   if(boat)step=0
+   const key=actor.dir*5+step
+   if(!poses.has(key)){
+    const img=canvas(48,48)
+    person(img.getContext('2d'),avatar,24,40,actor.dir,step,1)
+    poses.set(key,img)
+   }
+   g.drawImage(poses.get(key),x-24,y-40-(boat?4:0))
+  }else person(g,avatar,x,y-(boat?4:0),actor.dir,step,1)
   if(boat){
    oval(x,y,14,5,'#a0f4f1');oval(x,y-2,13,5,ink);oval(x,y-3,12,4,'#bb673a');oval(x,y-5,11,3,'#ffc367')
    r(x-14,y-3,4,2,light);r(x+11,y-3,4,2,light)
   }
  }
  const radar=$('radar46'),rg=radar.getContext('2d'),underlay=canvas(69,69),ug=underlay.getContext('2d')
- let lastCell='',lastRadar=-1
+ let radarX=Infinity,radarY=Infinity,lastRadar=-1
  function updateRadar(time){
   if(time-lastRadar<105&&time>lastRadar)return
   lastRadar=time
-  const x=round(player.x),y=round(player.y),key=x+','+y
-  if(lastCell!==key){
-   lastCell=key
-   for(let j=-34;j<=34;j++)for(let i=-34;i<=34;i++){
-    const a=x+i,b=y+j
+  const x=round(player.x),y=round(player.y)
+  if(x!==radarX||y!==radarY){
+   // Reuse the overlapping rectangle. Walking one tile only reveals 69 new cells.
+   const dx=radarX-x,dy=radarY-y
+   const scroll=abs(dx)<69&&abs(dy)<69
+   if(scroll)ug.drawImage(underlay,dx,dy)
+   radarX=x;radarY=y
+   for(let j=0;j<69;j++)for(let i=0;i<69;i++){
+    if(scroll&&i>=dx&&i<69+dx&&j>=dy&&j<69+dy)continue
+    const a=x+i-34,b=y+j-34
     let col='#203749'
     if(a>=-HALF&&a<HALF&&b>=-HALF&&b<HALF){
      const t=field(a,b)
      col=t.water||inside(a,b)&&pool(a,b)?'#297fb2':rim(a,b)?'#b08e76':t.path?'#f7dc95':t.object==='tower'||t.object==='wall'?'#4d4452':t.solid?'#306343':colors[t.i][0]
     }
-    ug.fillStyle=col;ug.fillRect(i+34,j+34,1,1)
+    ug.fillStyle=col;ug.fillRect(i,j,1,1)
    }
   }
   rg.imageSmoothingEnabled=false;rg.drawImage(underlay,0,0,138,138)
@@ -711,6 +749,25 @@ const valley=(()=>{
   rg.beginPath();rg.moveTo(0,8);rg.lineTo(-6,-5);rg.lineTo(0,-3);rg.lineTo(6,-5);rg.closePath()
   rg.fillStyle='#f54239';rg.fill();rg.strokeStyle='white';rg.lineWidth=2;rg.stroke();rg.restore()
  }
+ // Stitch chunks before applying a fractional scale or rotation. No visible edges
+ // between separately rasterized rectangles, even at non-integer device zoom.
+ function terrainCache(){
+  let layer=null,last=''
+  return (left,top,right,bottom)=>{
+   const key=left+','+top+','+right+','+bottom
+   if(key===last)return layer
+   const stride=B*T
+   const w=(right-left+1)*stride,h=(bottom-top+1)*stride
+   if(!layer||layer.width!==w||layer.height!==h)layer=canvas(w,h)
+   const brush=layer.getContext('2d')
+   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+    brush.drawImage(chunk(i,j).ground,(i-left)*stride,(j-top)*stride)
+   }
+   last=key
+   return layer
+  }
+ }
+ const overheadGround=terrainCache(),perspectiveGround=terrainCache()
  function scene(g,cx,cy,scale,time,model=false){
   const w=g.canvas.width,h=g.canvas.height,offsetX=round(w/2-cx*T*scale),offsetY=round(h/2-cy*T*scale)
   const range=(z,len)=>[Math.max(-HALF/B,floor((z-len/2/scale/T-4)/B)),Math.min(HALF/B-1,floor((z+len/2/scale/T+6)/B))]
@@ -718,10 +775,10 @@ const valley=(()=>{
   g.resetTransform();g.fillStyle='#173846';g.fillRect(0,0,w,h)
   g.imageSmoothingEnabled=false
   g.setTransform(scale,0,0,scale,offsetX,offsetY)
+  g.drawImage(overheadGround(left,top,right,bottom),left*B*T-8,top*B*T-8)
   const tick=CFG.reduceFlashes||model?0:time*.003
   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
    const section=chunk(i,j)
-   g.drawImage(section.ground,i*B*T-8,j*B*T-8)
    for(const o of section.objects)if(abs(o.x-cx)<w/2/scale/T+4&&abs(o.y-cy)<h/2/scale/T+5)all.push(o)
    g.fillStyle='#cbfff6'
    for(const q of section.water)g.fillRect(q.x*T+round(4*sin(tick+q.y)),q.y*T,4,1)
@@ -765,7 +822,11 @@ const valley=(()=>{
    if(o.k==='wild'){
     drawResident(g,o,x,y,tick)
    }else if(o.k==='player'){
-    explorer(g,x,y,player,advSave.avatar,model?0:frame)
+    // Anchor the player in screen pixels instead of rounding their world position.
+    g.save()
+    g.translate((round(offsetX+o.x*T*scale)-offsetX)/scale,(round(offsetY+o.y*T*scale)-offsetY)/scale)
+    explorer(g,0,0,player,advSave.avatar,model?0:frame)
+    g.restore()
    }else if(o.k==='peer'){
     explorer(g,x,y,o,o.avatar,o.walking?1+floor(time/120)%4:0)
     c=g;r(x-10,y-39,21,10,'#5f388e')
@@ -807,14 +868,22 @@ const valley=(()=>{
  }
  const headerObserver=new ResizeObserver(positionNotices)
  headerObserver.observe($('top45'));headerObserver.observe($('miniBtn'))
+ let viewportW=1,viewportH=1
  function fit(){
   const w=view.clientWidth,h=view.clientHeight
   if(!w||!h)return
+  viewportW=w;viewportH=h
   ratio=Math.max(1,Math.max(w,h)/368,Math.min(w,h)/264)*CFG.zoom/100
   const dpr=Math.min(2,devicePixelRatio||1)
   view.width=round(w*dpr);view.height=round(h*dpr)
 
   if(drag)releaseStick();look=null;applyLayout();positionNotices()
+ }
+ function setMovement(key,enabled){
+  CFG[key]=enabled;saveCfg()
+  hud.classList.toggle('quiet55',!!CFG.hideMovement)
+  if(CFG.hideMovement){running=false;$('speed45').setAttribute('aria-pressed','false')}
+  reset()
  }
  function setCoordinates(enabled){
   CFG.coordinates=enabled
@@ -829,7 +898,9 @@ const valley=(()=>{
   if(panel.classList.contains('on')&&player){fit();draw(performance.now())}
  }
  // Perspective floor sampled from nearby world chunks. Props share the map's sprites.
- let yaw=0,look=null
+ let yaw=0,look=null,yawDelta=0
+ let skyKey=''
+ const backdrop=canvas(1,1)
  const floor54=canvas(960,480),fg=floor54.getContext('2d'),lens=canvas(1,1),lg=lens.getContext('2d')
  $('first54').onchange=e=>{
   CFG.firstPerson=e.target.checked
@@ -840,22 +911,29 @@ const valley=(()=>{
   saveCfg();reset();draw(performance.now())
  }
  function perspective(time){
-  const res=Math.min(1,(CFG.graphics==='low'?480:760)/Math.max(view.width,view.height))
+  const res=Math.min(1,(CFG.graphics==='low'?448:CFG.graphics==='medium'?576:720)/Math.max(view.width,view.height))
   const w=round(view.width*res),h=round(view.height*res)
   if(lens.width!==w||lens.height!==h){lens.width=w;lens.height=h}
   const g=lg,co=cos(yaw),si=sin(yaw),px=player.x,py=player.y
   const horizon=round(h*.41),f=Math.max(w*.61,h*.46)*clamp(CFG.zoom/100,.83,1.3)
-  const tick=reducedFX()?0:time*.003,eye=1.17+(frame&&tick ? .035*sin(walk*Math.PI) : 0)
-  const far=26,sky=g.createLinearGradient(0,0,0,horizon)
-  sky.addColorStop(0,'#509cce');sky.addColorStop(.72,'#b5e7ee');sky.addColorStop(1,'#ffefcc')
-  g.imageSmoothingEnabled=false;g.fillStyle=sky;g.fillRect(0,0,w,horizon)
-  c=g
-  // Distant ridgelines follow the heading, even when turning in place.
-  for(let j=0;j<2;j++)for(let x=0;x<w;x+=2){
-   const a=yaw+Math.atan((x-w/2)/f)
-   const v=h*(.076+.04*sin(a*11+j*4)+.024*sin(a*25)+.009*sin(a*63)-j*.028)
-   r(x,horizon-v,2,v+1,j?'#87b9ac':'#9ec2c7')
+  const tick=reducedFX()?0:time*.003,eye=1.17
+  const far=26,key=[w,h,f,yaw].join()
+  if(skyKey!==key){
+   skyKey=key
+   backdrop.width=w;backdrop.height=horizon+1
+   const g=backdrop.getContext('2d')
+   const sky=g.createLinearGradient(0,0,0,horizon)
+   sky.addColorStop(0,'#509cce');sky.addColorStop(.72,'#b5e7ee');sky.addColorStop(1,'#ffefcc')
+   g.imageSmoothingEnabled=false;g.fillStyle=sky;g.fillRect(0,0,w,horizon+1)
+   c=g
+   // Distant ridgelines follow the heading, even when turning in place.
+   for(let j=0;j<2;j++)for(let x=0;x<w;x+=2){
+    const a=yaw+Math.atan((x-w/2)/f)
+    const v=h*(.076+.04*sin(a*11+j*4)+.024*sin(a*25)+.009*sin(a*63)-j*.028)
+    r(x,horizon-v,2,v+1,j?'#87b9ac':'#9ec2c7')
+   }
   }
+  g.imageSmoothingEnabled=false;g.drawImage(backdrop,0,0)
   fg.resetTransform();fg.fillStyle='#accfbe';fg.fillRect(0,0,960,480)
   fg.imageSmoothingEnabled=false
   fg.setTransform(co,-si,si,co,480,464)
@@ -865,24 +943,30 @@ const valley=(()=>{
    if(z<.22||z>far||abs(u)>z*w/(2*f)+3)return
    visible.push({o,z,u})
   }
-  const bx=floor(px/B),by=floor(py/B)
-  for(let j=by-2;j<=by+2;j++)for(let i=bx-2;i<=bx+2;i++){
+  const halfWidth=far*w/(2*f),extent=HALF/B
+  const bx=px+far*si,by=py-far*co
+  const bounds=(p,end,side)=>[
+   Math.max(-extent,floor((Math.min(p,end-abs(side))-3)/B)),
+   Math.min(extent-1,floor((Math.max(p,end+abs(side))+3)/B))]
+  const [left,right]=bounds(px,bx,halfWidth*co),[top,bottom]=bounds(py,by,halfWidth*si)
+  fg.drawImage(perspectiveGround(left,top,right,bottom),(left*B-px)*T-8,(top*B-py)*T-8)
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
    const dx=i*B+7.5-px,dy=j*B+7.5-py,z=si*dx-co*dy
    if(z< -12||z>far+12||abs(dx*co+dy*si)>Math.max(0,z+12)*w/(2*f)+12)continue
    if(i< -HALF/B||i>=HALF/B||j< -HALF/B||j>=HALF/B)continue
    const tile=chunk(i,j)
-   fg.drawImage(tile.ground,(i*B-px)*T-8,(j*B-py)*T-8)
    for(const o of tile.objects)project(o)
   }
   if(abs(px)<40&&abs(py)<40){
    c=fg;oval(106-px*T,96-py*T,46,40,'#f2d88e');oval(106-px*T,96-py*T,43,36,'#49bbd0')
   }
   g.fillStyle='#c5ded5';g.fillRect(0,horizon,w,h-horizon)
-  for(let y=horizon+1;y<h;y++){
+  const stripe=h>260?2:1
+  for(let y=horizon+1;y<h;y+=stripe){
    const z=eye*f/(y-horizon)
    if(z>far)continue
    const width=w*z*T/f
-   g.drawImage(floor54,480-width/2,floor(464-z*T),width,1,0,y,w,1)
+   g.drawImage(floor54,480-width/2,floor(464-z*T),width,1,0,y,w,stripe)
   }
   const fog=g.createLinearGradient(0,horizon,0,horizon+eye*f/4)
   fog.addColorStop(0,'#c5ded5');fog.addColorStop(.14,'#c5ded5');fog.addColorStop(1,'#c5ded500')
@@ -915,27 +999,78 @@ const valley=(()=>{
   // Leave more space to the north for the roofs and keep the gates in view on arrival.
   return player.y-1.4*Math.max(0,1-dist(player.x,player.y-1.4)/16)
  }
- function draw(t){if(CFG.firstPerson)return perspective(t);scene(ctx,player.x,cameraY(),ratio*view.width/view.clientWidth,t)}
+ function draw(t){if(CFG.firstPerson)return perspective(t);scene(ctx,player.x,cameraY(),ratio*view.width/viewportW,t)}
  function valid(x,y){return x>=-HALF&&y>=-HALF&&x<HALF&&y<HALF&&!field(x,y).solid}
  function legal(x,y){
   const a=round(x),b=round(y)
   return valid(a,b)&&!(a===0&&b===0)
  }
+ let surf=false,cut=false,nextGrowth=0,shoreHint=0
+ function refreshMoves(){
+  const moves=new Set(advSave.party.flatMap(storyMoveNames))
+  surf=moves.has('Surf');cut=moves.has('Corte')
+ }
+ function canWalk(x,y){return legal(x,y)&&(surf||!afloat(x,y))}
+ function dryLand(){
+  const p=advSave.shore
+  return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&legal(p.x,p.y)&&!afloat(p.x,p.y)?{...p}:{x:0,y:1.4,dir:2}
+ }
+ function refreshTree(x,y){
+  passages.delete(y*SIZE+x)
+  const tile=chunks.get(floor(y/B)*(HALF*2/B)+floor(x/B))
+  const obj=tile?.objects.find(o=>o.x===x&&o.y===y)
+  if(obj){
+   obj.k=field(x,y).object
+   obj.pic=stamp(obj.k,floor(hash(x,y)*3))
+  }
+  radarX=Infinity
+ }
+ function regrow(){
+  const now=Date.now()
+  for(const [key,until] of Object.entries(advSave.timber)){
+   if(until>now)continue
+   const [x,y]=key.split(',').map(Number)
+   if(round(player.x)===x&&round(player.y)===y)continue
+   delete advSave.timber[key];refreshTree(x,y);dirty=true
+  }
+ }
+ function nearbyTree(){
+  const a=round(player.x/2)*2,b=round(player.y/2)*2
+  const angle=CFG.firstPerson?yaw:(2-player.dir)*Math.PI/2
+  let best=null,limit=1.65
+  for(let x=a-2;x<=a+2;x+=2)for(let y=b-2;y<=b+2;y+=2){
+   const dx=x-player.x,dy=y-player.y,d=dist(dx,dy)
+   if(d>limit||inside(x,y)||dx*sin(angle)-dy*cos(angle)<.48*d)continue
+   if(trees.has(field(x,y).object)){best={x,y,d};limit=d}
+  }
+  return best
+ }
+ function harvest({x,y}){
+  if(!cut)return message('Necesitas Corte en tu equipo.')
+  const bag=advSave.bag,roll=Math.random(),n=Math.min(999-bag.wood,roll<.6?1:roll<.9?2:3)
+  if(!n)return message('No cabe más madera en la mochila.')
+  bag.wood+=n
+  advSave.timber[x+','+y]=Date.now()+600000
+  const xp=awardPlayer('cut',5)
+  refreshTree(x,y);persistAdventure();albaSound.cue('find')
+  message('Corte · Madera ×'+n+' · +'+xp+' EXP')
+ }
  function loadPosition(p){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return {x:0,y:1.4,dir:2}
+  if(!surf&&afloat(p.x,p.y))return dryLand()
   if(!legal(p.x,p.y)){
    // Older saves may now lie inside a wider lake. Search outward along each ring.
    if(abs(p.x)>HALF||abs(p.y)>HALF)return {x:0,y:1.4,dir:2}
    for(let reach=1;reach<=256;reach++)for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i+=abs(j)===reach?1:2*reach){
     const x=round(p.x)+i,y=round(p.y)+j
-    if(legal(x,y))return {x,y,dir:0}
+    if(canWalk(x,y))return {x,y,dir:0}
    }
    return {x:0,y:1.4,dir:2}
   }
   return {x:p.x,y:p.y,yaw:p.yaw,dir:[0,1,2,3].includes(p.dir)?p.dir:0}
  }
  function reset(){
-  $('endurance54').hidden=true;keys.clear();look=null;releaseStick();destination=[];intent=null;frame=0
+  $('endurance54').hidden=true;keys.clear();look=null;yawDelta=0;releaseStick();destination=[];intent=null;frame=0
  }
  function message(text,ms=2500){
   const hint=$('hint45')
@@ -946,6 +1081,10 @@ const valley=(()=>{
  }
  function siteAt(x,y){return sites.find(o=>dist(x-o.x,y-o.y)<=2.55&&y>=o.y-.4)}
  function region(){return trips[biome(round(player.x),round(player.y))]}
+ function treeTarget(){
+  const tree=nearbyTree()
+  return tree&&(!near||cut&&tree.d<gap(near))?tree:null
+ }
  function controls(){
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
@@ -959,7 +1098,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.name:town?'Ir a la plaza':near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -969,6 +1108,10 @@ const valley=(()=>{
   for(const key of keys)if(directions[key]){dx+=directions[key][0];dy+=directions[key][1]}
   if(drag?.steer){dx=drag.dx;dy=drag.dy}
   if(CFG.firstPerson){
+   if(yawDelta){
+    const turn=abs(yawDelta)<.001?yawDelta:yawDelta*(1-Math.exp(-32*dt))
+    yaw+=turn;yawDelta-=turn
+   }
    if(keys.has('ArrowRight')||keys.has('ArrowLeft')){
     yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*2.35
     if(!drag?.steer)dx=Number(keys.has('d'))-Number(keys.has('a'))
@@ -992,14 +1135,20 @@ const valley=(()=>{
    if(!CFG.firstPerson){delete player.yaw;player.dir=abs(dx)>abs(dy)?(dx>0?1:3):(dy>0?0:2)}
    const x=player.x+speed*dx/norm,y=player.y+speed*dy/norm
    const oldX=player.x,oldY=player.y
-   if(legal(x,player.y))player.x=x
-   if(legal(player.x,y))player.y=y
+   if(canWalk(x,player.y))player.x=x
+   if(canWalk(player.x,y))player.y=y
+   if(surf&&afloat(player.x,player.y)&&!afloat(oldX,oldY)){
+    advSave.shore={x:oldX,y:oldY,dir:player.dir}
+    message('Surf · Navegando')
+   }else if(!surf&&performance.now()>shoreHint&&afloat(x,y)){
+    message('Necesitas Surf en tu equipo.');shoreHint=performance.now()+3200
+   }
    const traveled=dist(player.x-oldX,player.y-oldY)
    if(traveled){
     advSave.stepsToLoot-=traveled
     if(advSave.stepsToLoot<=1e-7)trailLoot(region())
    }
-   walk+=traveled*2;frame=traveled?floor(walk)%4+1:0
+   walk+=Math.min(traveled*1.75,dt*13);frame=traveled?floor(walk)%4+1:0
   }else frame=0
   stamina(dt,!!frame&&sprinting)
   if(destination.length&&dist(destination[0].x-player.x,destination[0].y-player.y)<.01){
@@ -1011,13 +1160,14 @@ const valley=(()=>{
   if(!panel.classList.contains('on')){reset();return}
   raf=requestAnimationFrame(tick)
   if(modal||editing||document.hidden){prev=time;return}
-  const idle=!drag&&!keys.size&&!destination.length&&!visitors.length
-  if(time-prev<(idle?32:CFG.graphics==='low'?32:15))return
+  const idle=!drag&&!look&&!yawDelta&&!keys.size&&!destination.length&&!visitors.length
+  if(time<=prev||(idle&&time-prev<31))return
   const dt=Math.min(.06,(time-prev)*.001);prev=time
+  if(time>=nextGrowth){regrow();nextGrowth=time+5000}
   move(dt)
   if(!panel.classList.contains('on')||modal)return
   recover(dt);wander(dt);controls();updateRadar(time)
-  if(time>lastMessage)$('hint45').hidden=true
+  if(lastMessage&&time>lastMessage){$('hint45').hidden=true;lastMessage=0}
   if(frame)dirty=true
   if(dirty&&(!frame||time-lastWrite>2200)){persistAdventure();lastWrite=time;dirty=false}
   draw(time)
@@ -1027,9 +1177,12 @@ const valley=(()=>{
    activeZone=candidate='';arrivalFx?.cancel();$('arrival54').hidden=true
    advSave.stamina=Number.isFinite(advSave.stamina)?clamp(advSave.stamina,0,100):100
    tired=advSave.stamina===0
-   chunks.clear();travelers.clear();worldSave=advSave;hitDelay=0;lastMessage=0
+   chunks.clear();passages.clear();travelers.clear();radarX=Infinity;worldSave=advSave;hitDelay=0;lastMessage=0;$('hint45').hidden=true
   }
-  reset();close();player=advSave.position=loadPosition(advSave.position)
+  advSave.timber??={}
+  refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
+  poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)
+  regrow()
   yaw=Number.isFinite(player.yaw)?player.yaw:(2-player.dir)*Math.PI/2
   show('valley');fit();wander(0);controls();prev=performance.now();lastRadar=-1;updateRadar(prev)
   draw(prev);persistAdventure()
@@ -1037,6 +1190,12 @@ const valley=(()=>{
  }
  function close(){
   if(modal===room&&friends.locked())return
+  if(modal&&player&&advSave.position===player){
+   refreshMoves()
+   if(!surf&&afloat(player.x,player.y)){
+    player=advSave.position=dryLand();persistAdventure();message('Sin Surf · Has vuelto a tierra.')
+   }
+  }
   if(modal)modal.hidden=true
   modal=null;reset()
  }
@@ -1089,20 +1248,21 @@ const valley=(()=>{
  function pause(){
   popup('pause45')
   $('first54').checked=!!CFG.firstPerson;$('look54').hidden=!CFG.firstPerson
+  $('pausetapMove').checked=!!CFG.tapMove
+  $('pausehideMovement').checked=!!CFG.hideMovement
   $('pauseCoords').checked=CFG.coordinates
   $('priceHome49').textContent=quote().label
   $('cam47').value=CFG.zoom;$('camVal').value=CFG.zoom+'%'
-  $('info45').textContent=advSave.avatar.name+' · Nivel '+playerRank()+' · '+(advSave.playerXP||0)%100+'/100 EXP · $'+advSave.money
+  $('info45').textContent=advSave.avatar.name+' · Nivel '+playerRank()+' · '+(advSave.playerXP||0)%100+'/100 EXP · $'+advSave.money+' · Hallazgo en '+Math.ceil(advSave.stepsToLoot)+' casillas'
  }
  function search(chosen){
   if(inTown(player.x,player.y)||encounterBusy)return
-  if(!chosen)return message('Próximo hallazgo en '+Math.max(0,Math.ceil(advSave.stepsToLoot))+' casillas.')
-  if(chosen&&!canReach(chosen))return message('Acércate un poco más.')
+  if(!canReach(chosen))return message('Acércate un poco más.')
   advSave.trip=(chosen?.habitat||region()).id
-  if(chosen)reset()
+  reset()
   persistAdventure()
   forage(chosen)
-  if(chosen&&encounterBusy){
+  if(encounterBusy){
    withdraw(chosen,30000)
    near=null;hitDelay=2
   }
@@ -1110,8 +1270,10 @@ const valley=(()=>{
  function interact(){
   const o=siteAt(player.x,player.y)
   if(!o){
-   if(inside(round(player.x),round(player.y))){reset();return navigate(0,1,sites[0])}
-   return search(near)
+   const tree=treeTarget()
+   if(tree)return harvest(tree)
+   if(near&&canReach(near))return search(near)
+   return message('No hay nada al alcance.',1300)
   }
   reset();player.dir=2;persistAdventure()
   if(o.kind==='center')interior.enter('center')
@@ -1120,6 +1282,7 @@ const valley=(()=>{
  }
  // Bounded path search for visible destinations, including each service entrance.
  function navigate(x,y,site=null){
+  if(!surf&&afloat(x,y))return message('Necesitas Surf en tu equipo.')
   const start={x:round(player.x),y:round(player.y)},queue=[start],seen=new Set([start.y*SIZE+start.x])
   destination=[];intent=null
   for(let j=0;j<queue.length&&j<14000;j++){
@@ -1130,7 +1293,7 @@ const valley=(()=>{
    }
    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
     const u=p.x+dx,v=p.y+dy,id=v*SIZE+u
-    if(!seen.has(id)&&legal(u,v)){seen.add(id);queue.push({x:u,y:v,parent:p})}
+    if(!seen.has(id)&&canWalk(u,v)){seen.add(id);queue.push({x:u,y:v,parent:p})}
    }
   }
   message('Busca un espacio libre.')
@@ -1349,7 +1512,7 @@ const valley=(()=>{
  }
  view.onpointermove=e=>{
   if(look?.id===e.pointerId){
-   yaw+=(e.clientX-look.x)*Math.PI/Math.max(260,innerWidth*.52)
+   yawDelta+=(e.clientX-look.x)*Math.PI/Math.max(260,innerWidth*.52)
    look.x=e.clientX;return
   }
   if(drag?.id!==e.pointerId)return
@@ -1369,9 +1532,10 @@ const valley=(()=>{
   const site=sites.find(o=>abs(x-o.x)<(o.kind==='board'?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='board'?2.5:4.1))
   if(site){
    if(site===focus)return interact()
-   return navigate(site.x,site.y+1,site)
+   if(CFG.tapMove)navigate(site.x,site.y+1,site)
+   return
   }
-  navigate(round(x),round(y))
+  if(CFG.tapMove)navigate(round(x),round(y))
  }
  view.onlostpointercapture=view.onpointercancel=e=>{if(look?.id===e.pointerId)look=null;if(drag?.id===e.pointerId)releaseStick()}
  addEventListener('keydown',e=>{
@@ -1490,5 +1654,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,message,editLayout,setZoom,setCoordinates,soundState}
+ return {open,message,editLayout,setMovement,setZoom,setCoordinates,soundState}
 })()

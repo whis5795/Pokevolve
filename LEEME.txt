@@ -1,7 +1,7 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V54
+POKÉMON EVOLVED · VALLE DE ALBA · V55
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para activar las salas, instala Node.js 18 o posterior (comando node), abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
 
 EXPLORACIÓN
@@ -17,7 +17,12 @@ Arcanine, Nidoking, Gengar, Rhydon y Gyarados llevan una señal roja. Si permane
 Cada golpe durante la persecución resta 20 de tus 100 puntos de vida. El Centro Pokémon recupera tu vida y cura al equipo. Si quedas noqueado, vuelves a la plaza con la vida completa y conservas a tus Pokémon y la mitad del dinero, redondeada hacia abajo. Pierdes los objetos de la mochila y los que lleve equipados tu equipo.
 
 HALLAZGOS Y ESTABLECIMIENTOS
-Cada 300 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes 5 EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
+Cada 750 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
+En el 0,5 % de los hallazgos encontrarás un huevo silvestre. Puedes venderlo por 5.000 pokémonedas o abrirlo en Mochila > Materiales con un hueco libre. El Pokémon nace al nivel 1. Cada huevo tiene una probabilidad total del 0,0001 % de dar un legendario o singular (Articuno, Zapdos, Moltres, Mewtwo o Mew).
+Al talar, comprar, vender, encontrar objetos, abrir huevos, capturar o vencer en la aventura ganas EXP de entrenador. El juego recuerda las últimas diez acciones premiadas. Alternarlas aumenta la recompensa hasta un 50 % sobre su valor base. Repetirlas reduce la EXP. El premio de cada acción va de 1 a 60 EXP y una compra o venta de varias unidades cuenta una vez. La dificultad de los combates se calcula a partir del nivel y la peligrosidad de los rivales.
+Cada 100 EXP subes un nivel. La tienda comienza con 35 artículos y añade dos por nivel hasta completar los 133 en el nivel 50. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
+En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer en unos diez minutos.
+Con Surf en el equipo puedes cruzar lagos y mar al caminar hacia el agua. Si el equipo pierde Surf en el agua, vuelves a la última orilla o a la plaza.
 En la tienda elige Comprar o Vender, filtra por categoría y toca el artículo. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
 
 MÚSICA Y AMBIENTE
@@ -35,7 +40,7 @@ El joystick aparece en el punto de arrastre y vuelve a la posición configurada 
 Activa Primera persona en el menú de pausa. Es una vista experimental en perspectiva, con gráficos planos. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
 La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 22 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
 Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
-En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. También puedes tocar un destino. Fuera del pueblo, si no hay un Pokémon al alcance, la mano indica cuántas casillas faltan para el próximo objeto. Cancelar interrumpe la ruta y desactiva la carrera.
+En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
 Para mover los botones, abre Menú > Ajustes de controles, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
 En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interactuar.
