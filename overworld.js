@@ -1,6 +1,6 @@
 // Coordinates are in tiles. All terrain, solid tiles and atlas samples use the same seed.
 const valley=(()=>{
- const HALF=4096,T=16,B=16,wall=12
+ const SCALE=5,HALF=4096*SCALE,SIZE=2*HALF,T=16,B=16,wall=12
  const view=$('vista'),ctx=view.getContext('2d'),panel=$('valley'),atlas=$('atlasSheet'),ac=atlas.getContext('2d')
  const abs=Math.abs,round=Math.round,floor=Math.floor,clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
  const sin=Math.sin,cos=Math.cos,dist=Math.hypot
@@ -18,14 +18,18 @@ const valley=(()=>{
  // Short walks lead to distinct habitats. Distant terrain has broad, irregular climate regions.
  // Ocean rim, sheltered bay, highlands and small clearings nested inside forests.
  function rim(x,y){
+  return mountain(x/SCALE,y/SCALE)
+ }
+ function mountain(x,y){
   const edge=Math.max(abs(x),abs(y))
-  return edge>=HALF-92&&edge>=HALF-90+36*noise(x,y,38,52)
+  return edge>=4096-90+36*noise(x,y,38,52)
  }
  function biome(x,y){
+  x/=SCALE;y/=SCALE
   const d=dist(x,y)
   if(d<28)return 0
   const edge=Math.max(abs(x),abs(y))
-  if(rim(x,y))return 12
+  if(mountain(x,y))return 12
   if(edge>2860){
    const shore=edge-3350+420*(noise(x,y,384,42)-.5)+110*(noise(x,y,77,27)-.5)
    if(shore>0)return 14
@@ -46,8 +50,10 @@ const valley=(()=>{
  }
  function wet(x,y,i){
   if(i===14)return true
+  const offRoad=abs(x)>1&&abs(y)>1
+  x/=SCALE;y/=SCALE
   if(i===13)return dist((x-75)*.8,y)<15+sin(y*.7)||noise(x,y,19,83)>.37
-  return (i===3||i===4)&&abs(x)>1&&abs(y)>1&&noise(x,y,26,17)>.52
+  return (i===3||i===4)&&offRoad&&noise(x,y,26,17)>.52
  }
  function afloat(x,y){
   const a=round(x),b=round(y),i=biome(a,b)
@@ -368,6 +374,14 @@ const valley=(()=>{
    if(a>.68){oval(8,9,5,3,'#287b68');oval(8,8,5,3,'#8ac556');r(6,6,4,1,'#c6e472');if(b<.5)flower(8,4,'#ffe4de')}
   }else{
    r(0,0,T,T,noise(x,y,4,11)>.6?p[1]:p[0])
+   // Dither nearby terrain into a narrow border without changing collision tiles.
+   if(!inside(x,y)){
+    const n=biome(x+round((a-.5)*12),y+round((b-.5)*12))
+    if(n!==t.i&&n!==14){
+     c.globalAlpha=.24;r(0,0,T,T,colors[n][0]);c.globalAlpha=1
+     for(let j=0;j<5;j++)r(hash(x,y,j+50)*13,hash(y,x,j+67)*14,3,2,colors[n][j%2])
+    }
+   }
    for(let i=0;i<8;i++){const u=hash(x,y,i+2)*14,v=hash(y,x,i+14)*14;r(u,v,2,1,i%3?p[1]:p[2])}
    if(b>.55){r(3,5,1,2,p[1]);r(4,6,2,2,p[1]);r(6,4,1,3,p[2])}
    if(a>.91&&t.i<5)flower(10,9,b>.6?'#fff7cb':'#ffe37e')
@@ -399,6 +413,36 @@ const valley=(()=>{
  // Each spawn belongs to its original block. Track travelers separately when they cross it.
  let localWild=[],near=null,hitDelay=0,worldSave=null
  const sprint=11,pursuitSpeed=sprint*.95
+ let tired=false,activeZone='',candidate='',enteredAt=0,arrivalFx=null
+ function stamina(dt,sprinting){
+  const bar=$('energy54'),box=$('endurance54')
+  const before=advSave.stamina
+  advSave.stamina=clamp(before+dt*(sprinting?-100/22:100/9),0,100)
+  if(advSave.stamina===0&&!tired){
+   tired=true
+   message('Sin resistencia · Recupera el aliento',1800)
+  }
+  if(advSave.stamina>=50)tired=false
+  box.hidden=!sprinting||tired
+  if(!box.hidden){
+   bar.value=advSave.stamina
+   bar.style.setProperty('--energy',advSave.stamina<20?'#ff8a54':'#ffdf76')
+  }
+ }
+ function arrival(zone,color){
+  const now=performance.now()
+  if(!activeZone)activeZone=zone
+  if(zone!==candidate){candidate=zone;enteredAt=now}
+  if(zone===activeZone||now-enteredAt<350)return
+  activeZone=zone
+  const box=$('arrival54')
+  arrivalFx?.cancel()
+  box.hidden=false;box.firstElementChild.textContent=zone
+  box.style.setProperty('--tint',color)
+  const low=reducedFX()
+  arrivalFx=box.animate([{opacity:0},{opacity:low ? .75 : 1,offset:.23},{opacity:low ? .75 : 1,offset:.62},{opacity:0}],{duration:1850,easing:'ease-in-out'})
+  arrivalFx.onfinish=()=>box.hidden=true
+ }
  let pursuit=false
  function setPursuit(active){
   if(active===pursuit)return
@@ -432,14 +476,16 @@ const valley=(()=>{
    const x=bx*B+(i%2)*8+floor(hash(bx,by,j*8+i+32)*8)
    const y=by*B+floor(i/2)*8+floor(hash(by,bx,j*8+i+65)*8)
    if(inside(x,y)||!legal(x,y))continue
+   if(hash(bx,by,932+i)<.20)break
    const water=afloat(x,y),t=trips[biome(x,y)],pool=t.poolKey||t.id
-   const rng=brushRandom(floor(hash(x,y,61)*1e8)),distance=dist(x,y)
+   const rng=brushRandom(floor(hash(x,y,61)*1e8)),distance=dist(x,y)/SCALE
    const bonus=floor(Math.max(0,distance-35)**.65*.32)
    let lv=Math.min(100,t.lv[0]+floor(rng()*(1+t.lv[1]-t.lv[0]))+bonus)
    let species=wildSpeciesAt(pool,lv,rng)
    if(distance>32&&rng()<.055){
-    species=water?289:({hills:232,dunes:232,cavern:187,ruins:187,forest:64,grove:116}[pool]||[64,116,232,187][floor(rng()*4)])
-    lv=clamp(lv+12,32,100)
+    const pursuer=water?289:({hills:232,dunes:232,cavern:187,ruins:187,forest:64,grove:116}[pool]||[64,116,232,187][floor(rng()*4)])
+    const elite=clamp(lv+12,32,100)
+    if(allowWildStage(pursuer,elite,rng)){species=pursuer;lv=elite}
    }
    group.push({x,y,ax:x,ay:y,toX:x,toY:y,dir:1,k:'wild',species,lv,habitat:t,water,
                danger:PURSUERS.has(species),alert:0,wait:rng()*.7})
@@ -454,7 +500,7 @@ const valley=(()=>{
  }
  // Search along valid tiles. Neither pursuit nor retreat can cut across a wall or gate.
  function routeTo(o,goal,limit){
-  const start={x:round(o.toX),y:round(o.toY)},queue=[start],seen=new Set([start.y*8192+start.x])
+  const start={x:round(o.toX),y:round(o.toY)},queue=[start],seen=new Set([start.y*SIZE+start.x])
   for(let i=0;i<queue.length&&i<limit;i++){
    const p=queue[i]
    if(goal(p.x,p.y)){
@@ -463,7 +509,7 @@ const valley=(()=>{
     return path
    }
    for(const [u,v] of steps){
-    const x=p.x+u,y=p.y+v,key=y*8192+x
+    const x=p.x+u,y=p.y+v,key=y*SIZE+x
     if(seen.has(key))continue
     seen.add(key)
     if(roamingTile(x,y,o.water))queue.push({x,y,parent:p})
@@ -519,8 +565,9 @@ const valley=(()=>{
   for(const mon of advSave.party)delete mon.held
   if(advSave.features)delete advSave.features.quickItem
   advSave.trainerHP=100;advSave.regenIn=5;setPursuit(false)
+  advSave.stamina=100;tired=false
   running=false;$('speed45').setAttribute('aria-pressed','false')
-  Object.assign(player,{x:0,y:1.4,dir:2})
+  yaw=0;Object.assign(player,{x:0,y:1.4,dir:2,yaw:0})
   advSave.trip='brush'
   for(const creature of travelers)withdraw(creature,30000)
   localWild=[];near=null;lastRadar=-1;lastMessage=0
@@ -529,7 +576,7 @@ const valley=(()=>{
   refreshQuickItems();popup('ko47')
  }
  function wander(dt){
-  const x=player.x,y=cameraY(),w=view.clientWidth/(ratio*T*2),h=view.clientHeight/(ratio*T*2)
+  const x=player.x,y=CFG.firstPerson?player.y:cameraY(),w=CFG.firstPerson?17:view.clientWidth/(ratio*T*2),h=CFG.firstPerson?17:view.clientHeight/(ratio*T*2)
   const visible=(a,b)=>abs(a-x)<=w+.8&&b>=y-h-.4&&b<=y+h+1.8
   const now=performance.now(),safe=inTown(player.x,player.y),boat=afloat(player.x,player.y)
   const active=new Set(travelers),seen=[]
@@ -590,7 +637,7 @@ const valley=(()=>{
    if(alarm.textContent!==text)alarm.textContent=text
   }
   // Keep the most relevant creatures. Surplus animals walk past the edge before despawning.
-  const cap=clamp(round(w*h/18),3,8)
+  const cap=clamp(round(w*h/22.5),3,7)
   if(seen.length>cap){
    seen.sort((a,b)=>gap(b)-gap(a))
    let extra=seen.length-cap
@@ -660,7 +707,7 @@ const valley=(()=>{
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
   for(const [j,site] of sites.entries())dot(site,['#ffd966','#ff605e','#60cdeb'][j],3)
   for(const peer of visitors)dot(peer,'#ce88ff',3)
-  rg.save();rg.translate(69,69);rg.rotate(-player.dir*Math.PI/2)
+  rg.save();rg.translate(69,69);rg.rotate(CFG.firstPerson?yaw+Math.PI:-player.dir*Math.PI/2)
   rg.beginPath();rg.moveTo(0,8);rg.lineTo(-6,-5);rg.lineTo(0,-3);rg.lineTo(6,-5);rg.closePath()
   rg.fillStyle='#f54239';rg.fill();rg.strokeStyle='white';rg.lineWidth=2;rg.stroke();rg.restore()
  }
@@ -749,6 +796,17 @@ const valley=(()=>{
   }
   g.resetTransform()
  }
+ function positionNotices(){
+  if(!panel.clientWidth)return
+  const top=$('top45').getBoundingClientRect(),map=$('miniBtn').getBoundingClientRect()
+  const room=Math.min(innerWidth-2*top.right,2*map.left-innerWidth)-20
+  const stack=$('notices54')
+  stack.classList.toggle('below54',innerWidth<=innerHeight||room<135)
+  stack.style.setProperty('--room54',clamp(room,0,440)+'px')
+  stack.style.setProperty('--below54',Math.ceil(Math.max(top.bottom,map.bottom)+9)+'px')
+ }
+ const headerObserver=new ResizeObserver(positionNotices)
+ headerObserver.observe($('top45'));headerObserver.observe($('miniBtn'))
  function fit(){
   const w=view.clientWidth,h=view.clientHeight
   if(!w||!h)return
@@ -756,7 +814,7 @@ const valley=(()=>{
   const dpr=Math.min(2,devicePixelRatio||1)
   view.width=round(w*dpr);view.height=round(h*dpr)
 
-  applyLayout()
+  if(drag)releaseStick();look=null;applyLayout();positionNotices()
  }
  function setCoordinates(enabled){
   CFG.coordinates=enabled
@@ -770,11 +828,94 @@ const valley=(()=>{
   $('camVal').value=CFG.zoom+'%'
   if(panel.classList.contains('on')&&player){fit();draw(performance.now())}
  }
+ // Perspective floor sampled from nearby world chunks. Props share the map's sprites.
+ let yaw=0,look=null
+ const floor54=canvas(960,480),fg=floor54.getContext('2d'),lens=canvas(1,1),lg=lens.getContext('2d')
+ $('first54').onchange=e=>{
+  CFG.firstPerson=e.target.checked
+  $('look54').hidden=!CFG.firstPerson
+  yaw=(2-player.dir)*Math.PI/2
+  if(CFG.firstPerson)player.yaw=yaw
+  else delete player.yaw
+  saveCfg();reset();draw(performance.now())
+ }
+ function perspective(time){
+  const res=Math.min(1,(CFG.graphics==='low'?480:760)/Math.max(view.width,view.height))
+  const w=round(view.width*res),h=round(view.height*res)
+  if(lens.width!==w||lens.height!==h){lens.width=w;lens.height=h}
+  const g=lg,co=cos(yaw),si=sin(yaw),px=player.x,py=player.y
+  const horizon=round(h*.41),f=Math.max(w*.61,h*.46)*clamp(CFG.zoom/100,.83,1.3)
+  const tick=reducedFX()?0:time*.003,eye=1.17+(frame&&tick ? .035*sin(walk*Math.PI) : 0)
+  const far=26,sky=g.createLinearGradient(0,0,0,horizon)
+  sky.addColorStop(0,'#509cce');sky.addColorStop(.72,'#b5e7ee');sky.addColorStop(1,'#ffefcc')
+  g.imageSmoothingEnabled=false;g.fillStyle=sky;g.fillRect(0,0,w,horizon)
+  c=g
+  // Distant ridgelines follow the heading, even when turning in place.
+  for(let j=0;j<2;j++)for(let x=0;x<w;x+=2){
+   const a=yaw+Math.atan((x-w/2)/f)
+   const v=h*(.076+.04*sin(a*11+j*4)+.024*sin(a*25)+.009*sin(a*63)-j*.028)
+   r(x,horizon-v,2,v+1,j?'#87b9ac':'#9ec2c7')
+  }
+  fg.resetTransform();fg.fillStyle='#accfbe';fg.fillRect(0,0,960,480)
+  fg.imageSmoothingEnabled=false
+  fg.setTransform(co,-si,si,co,480,464)
+  const visible=[]
+  function project(o){
+   const dx=o.x-px,dy=o.y-py,z=si*dx-co*dy,u=co*dx+si*dy
+   if(z<.22||z>far||abs(u)>z*w/(2*f)+3)return
+   visible.push({o,z,u})
+  }
+  const bx=floor(px/B),by=floor(py/B)
+  for(let j=by-2;j<=by+2;j++)for(let i=bx-2;i<=bx+2;i++){
+   const dx=i*B+7.5-px,dy=j*B+7.5-py,z=si*dx-co*dy
+   if(z< -12||z>far+12||abs(dx*co+dy*si)>Math.max(0,z+12)*w/(2*f)+12)continue
+   if(i< -HALF/B||i>=HALF/B||j< -HALF/B||j>=HALF/B)continue
+   const tile=chunk(i,j)
+   fg.drawImage(tile.ground,(i*B-px)*T-8,(j*B-py)*T-8)
+   for(const o of tile.objects)project(o)
+  }
+  if(abs(px)<40&&abs(py)<40){
+   c=fg;oval(106-px*T,96-py*T,46,40,'#f2d88e');oval(106-px*T,96-py*T,43,36,'#49bbd0')
+  }
+  g.fillStyle='#c5ded5';g.fillRect(0,horizon,w,h-horizon)
+  for(let y=horizon+1;y<h;y++){
+   const z=eye*f/(y-horizon)
+   if(z>far)continue
+   const width=w*z*T/f
+   g.drawImage(floor54,480-width/2,floor(464-z*T),width,1,0,y,w,1)
+  }
+  const fog=g.createLinearGradient(0,horizon,0,horizon+eye*f/4)
+  fog.addColorStop(0,'#c5ded5');fog.addColorStop(.14,'#c5ded5');fog.addColorStop(1,'#c5ded500')
+  g.fillStyle=fog;g.fillRect(0,horizon,w,h-horizon)
+  for(const o of localWild)project(o)
+  for(const o of partyActors())project(o)
+  visible.sort((a,b)=>b.z-a.z)
+  for(const {o,z,u} of visible){
+   const size=f/z,x=w/2+u*size
+   // Keep the sign and nearby actors readable within interaction range.
+   const actor=o.k==='wild'||o.k==='peer',sign=o.k==='board'
+   const apparent=actor||sign?Math.min(size,h*.42):size
+   const y=horizon+eye*apparent,scale=apparent/T
+   g.save()
+   g.globalAlpha=clamp((far-z)/15,0,1)
+   g.translate(round(x),round(y));g.scale(scale,scale)
+   if(o.k==='wild')drawResident(g,o,0,0,tick)
+   else if(o.k==='peer')explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0)
+   else{
+    if(sign)g.scale(.64,.64)
+    if(o.k==='wall')g.scale(1.45,1)
+    g.drawImage(o.pic,-56,-68)
+   }
+   g.restore()
+  }
+  ctx.resetTransform();ctx.imageSmoothingEnabled=false;ctx.drawImage(lens,0,0,view.width,view.height)
+ }
+
  function cameraY(){
   // Leave more space to the north for the roofs and keep the gates in view on arrival.
   return player.y-1.4*Math.max(0,1-dist(player.x,player.y-1.4)/16)
  }
- function draw(t){scene(ctx,player.x,cameraY(),ratio*view.width/view.clientWidth,t)}
+ function draw(t){if(CFG.firstPerson)return perspective(t);scene(ctx,player.x,cameraY(),ratio*view.width/view.clientWidth,t)}
  function valid(x,y){return x>=-HALF&&y>=-HALF&&x<HALF&&y<HALF&&!field(x,y).solid}
  function legal(x,y){
   const a=round(x),b=round(y)
@@ -783,19 +924,25 @@ const valley=(()=>{
  function loadPosition(p){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return {x:0,y:1.4,dir:2}
   if(!legal(p.x,p.y)){
-   for(let reach=1;reach<=12;reach++)for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
+   // Older saves may now lie inside a wider lake. Search outward along each ring.
+   if(abs(p.x)>HALF||abs(p.y)>HALF)return {x:0,y:1.4,dir:2}
+   for(let reach=1;reach<=256;reach++)for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i+=abs(j)===reach?1:2*reach){
     const x=round(p.x)+i,y=round(p.y)+j
     if(legal(x,y))return {x,y,dir:0}
    }
    return {x:0,y:1.4,dir:2}
   }
-  return {x:p.x,y:p.y,dir:[0,1,2,3].includes(p.dir)?p.dir:0}
+  return {x:p.x,y:p.y,yaw:p.yaw,dir:[0,1,2,3].includes(p.dir)?p.dir:0}
  }
  function reset(){
-  keys.clear();releaseStick();destination=[];intent=null;frame=0
+  $('endurance54').hidden=true;keys.clear();look=null;releaseStick();destination=[];intent=null;frame=0
  }
  function message(text,ms=2500){
-  $('hint45').hidden=false;$('hint45').textContent=text;lastMessage=performance.now()+ms
+  const hint=$('hint45')
+  hint.hidden=true;hint.textContent=text;hint.style.setProperty('--life54',ms+'ms')
+  void hint.offsetWidth;hint.hidden=false;lastMessage=performance.now()+ms
+  hint.getAnimations().forEach(a=>a.cancel())
+  if(!reducedFX())hint.animate([{opacity:0,translate:'0 -9px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -4px'}],ms)
  }
  function siteAt(x,y){return sites.find(o=>dist(x-o.x,y-o.y)<=2.55&&y>=o.y-.4)}
  function region(){return trips[biome(round(player.x),round(player.y))]}
@@ -803,6 +950,7 @@ const valley=(()=>{
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
   const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
+  arrival(town?'Villa Alba':t.name,town?'#ffdeb3':colors[trips.indexOf(t)][2])
   set('region45',town?'Villa Alba':t.name)
   set('status45','Nv. '+playerRank()+(CFG.coordinates?'  ·  '+round(player.x)+', '+(-round(player.y)):''))
   const hp=advSave.trainerHP
@@ -811,16 +959,26 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.name:town?'Ir a la plaza':near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:'Explorar'
+  const target=focus?focus.name:town?'Ir a la plaza':near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
-  if(btn.title!==target){btn.title=target;btn.setAttribute('aria-label',target)}
+  if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
  }
  function move(dt){
   let dx=0,dy=0
   for(const key of keys)if(directions[key]){dx+=directions[key][0];dy+=directions[key][1]}
   if(drag?.steer){dx=drag.dx;dy=drag.dy}
-  let speed=(keys.has('Shift')||running?sprint:5.8)*dt
+  if(CFG.firstPerson){
+   if(keys.has('ArrowRight')||keys.has('ArrowLeft')){
+    yaw+=(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*2.35
+    if(!drag?.steer)dx=Number(keys.has('d'))-Number(keys.has('a'))
+   }
+   player.yaw=yaw;player.dir=(2-round(yaw*2/Math.PI))&3
+   const u=dx*cos(yaw)-dy*sin(yaw)
+   dy=dx*sin(yaw)+dy*cos(yaw);dx=u
+  }
+  const sprinting=(keys.has('Shift')||running)&&!tired
+  let speed=(sprinting?sprint:5.8)*dt
   if(destination.length){
    const p=destination[0]
    dx=p.x-player.x;dy=p.y-player.y
@@ -831,7 +989,7 @@ const valley=(()=>{
   if(!destination.length&&dy&&!dx&&abs(player.x)<.55&&abs(player.y)<1&&player.y*dy<0)dx=1
   const norm=dist(dx,dy)
   if(norm){
-   player.dir=abs(dx)>abs(dy)?(dx>0?1:3):(dy>0?0:2)
+   if(!CFG.firstPerson){delete player.yaw;player.dir=abs(dx)>abs(dy)?(dx>0?1:3):(dy>0?0:2)}
    const x=player.x+speed*dx/norm,y=player.y+speed*dy/norm
    const oldX=player.x,oldY=player.y
    if(legal(x,player.y))player.x=x
@@ -843,6 +1001,7 @@ const valley=(()=>{
    }
    walk+=traveled*2;frame=traveled?floor(walk)%4+1:0
   }else frame=0
+  stamina(dt,!!frame&&sprinting)
   if(destination.length&&dist(destination[0].x-player.x,destination[0].y-player.y)<.01){
    destination.shift()
    if(!destination.length&&intent){const o=intent;intent=null;if(siteAt(player.x,player.y)===o)interact()}
@@ -865,9 +1024,13 @@ const valley=(()=>{
  }
  function open(){
   if(worldSave!==advSave){
+   activeZone=candidate='';arrivalFx?.cancel();$('arrival54').hidden=true
+   advSave.stamina=Number.isFinite(advSave.stamina)?clamp(advSave.stamina,0,100):100
+   tired=advSave.stamina===0
    chunks.clear();travelers.clear();worldSave=advSave;hitDelay=0;lastMessage=0
   }
   reset();close();player=advSave.position=loadPosition(advSave.position)
+  yaw=Number.isFinite(player.yaw)?player.yaw:(2-player.dir)*Math.PI/2
   show('valley');fit();wander(0);controls();prev=performance.now();lastRadar=-1;updateRadar(prev)
   draw(prev);persistAdventure()
   cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)
@@ -891,7 +1054,7 @@ const valley=(()=>{
  let returnMenu=null
  function arrive(cost){
   advSave.money-=cost
-  Object.assign(player,{x:0,y:1.4,dir:2})
+  yaw=0;Object.assign(player,{x:0,y:1.4,dir:2,yaw:0})
   close();near=null;lastRadar=-1;setPursuit(false)
   controls();persistAdventure()
   message(cost?'Viaje a Villa Alba · −$'+cost:'Viaje gratis a Villa Alba')
@@ -925,6 +1088,7 @@ const valley=(()=>{
 
  function pause(){
   popup('pause45')
+  $('first54').checked=!!CFG.firstPerson;$('look54').hidden=!CFG.firstPerson
   $('pauseCoords').checked=CFG.coordinates
   $('priceHome49').textContent=quote().label
   $('cam47').value=CFG.zoom;$('camVal').value=CFG.zoom+'%'
@@ -956,7 +1120,7 @@ const valley=(()=>{
  }
  // Bounded path search for visible destinations, including each service entrance.
  function navigate(x,y,site=null){
-  const start={x:round(player.x),y:round(player.y)},queue=[start],seen=new Set([start.y*8192+start.x])
+  const start={x:round(player.x),y:round(player.y)},queue=[start],seen=new Set([start.y*SIZE+start.x])
   destination=[];intent=null
   for(let j=0;j<queue.length&&j<14000;j++){
    const p=queue[j]
@@ -965,7 +1129,7 @@ const valley=(()=>{
     intent=site;return
    }
    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
-    const u=p.x+dx,v=p.y+dy,id=v*8192+u
+    const u=p.x+dx,v=p.y+dy,id=v*SIZE+u
     if(!seen.has(id)&&legal(u,v)){seen.add(id);queue.push({x:u,y:v,parent:p})}
    }
   }
@@ -1133,6 +1297,7 @@ const valley=(()=>{
    if(drag)return
    el.setPointerCapture(e.pointerId);destination=[];intent=null
    drag={id:e.pointerId,x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2}
+   if(e.pointerType==='touch'){drag.x=e.clientX;drag.y=e.clientY;floatPad()}
    steer(e,e.clientX-drag.x,e.clientY-drag.y)
   }
   el.onpointermove=e=>{
@@ -1152,7 +1317,20 @@ const valley=(()=>{
   }
   el.onclick=e=>{if(e.detail===0&&!editing&&!modal&&el!==pad)actions[el.id]()}
  }
- function releaseStick(){drag=null;thumb.style.transform=''}
+ function releaseStick(){
+  if(pad.classList.contains('floating54')){
+   pad.classList.remove('floating54')
+   pad.style.left=drag.left;pad.style.top=drag.top
+  }
+  drag=null;thumb.style.transform=''
+ }
+ function floatPad(){
+  if(pad.classList.contains('floating54'))return
+  drag.left=pad.style.left;drag.top=pad.style.top
+  pad.classList.add('floating54')
+  pad.style.left=round(drag.x-pad.offsetWidth/2)+'px'
+  pad.style.top=round(drag.y-pad.offsetHeight/2)+'px'
+ }
  $('layout46').onclick=editLayout
  $('save46').onclick=()=>stopEditing(true)
  $('undo46').onclick=()=>stopEditing(false)
@@ -1160,21 +1338,31 @@ const valley=(()=>{
  $('miniBtn').onclick=()=>{openAtlas(true)}
  function directionKey(e){return e.key.length===1?e.key.toLowerCase():e.key}
  view.onpointerdown=e=>{
-  if(drag||editing||modal)return
-  view.setPointerCapture(e.pointerId);reset()
+  if(editing||modal||e.button!==0)return
+  if(CFG.firstPerson&&e.clientX>innerWidth*.5){
+   if(!look){view.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX}}
+   return
+  }
+  if(drag)return
+  view.setPointerCapture(e.pointerId);destination=[];intent=null
   drag={x:e.clientX,y:e.clientY,id:e.pointerId}
  }
  view.onpointermove=e=>{
+  if(look?.id===e.pointerId){
+   yaw+=(e.clientX-look.x)*Math.PI/Math.max(260,innerWidth*.52)
+   look.x=e.clientX;return
+  }
   if(drag?.id!==e.pointerId)return
   const x=e.clientX-drag.x,y=e.clientY-drag.y,d=dist(x,y)
   if(!drag.steer&&d<9)return
-  steer(e,x,y)
+  floatPad();steer(e,x,y)
  }
  view.onpointerup=e=>{
+  if(look?.id===e.pointerId){look=null;return}
   if(drag?.id!==e.pointerId)return
   const tap=!drag.steer
-  reset()
-  if(!tap)return
+  releaseStick()
+  if(!tap||CFG.firstPerson)return
   const x=player.x+(e.clientX-view.clientWidth/2)/ratio/T,y=cameraY()+(e.clientY-view.clientHeight/2)/ratio/T
   const target=localWild.find(o=>dist(x-o.x,y-o.y+.5)<1.2)
   if(target&&canReach(target))return search(target)
@@ -1185,7 +1373,7 @@ const valley=(()=>{
   }
   navigate(round(x),round(y))
  }
- view.onpointercancel=e=>{if(drag?.id===e.pointerId)releaseStick()}
+ view.onlostpointercapture=view.onpointercancel=e=>{if(look?.id===e.pointerId)look=null;if(drag?.id===e.pointerId)releaseStick()}
  addEventListener('keydown',e=>{
   if(!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
   const k=directionKey(e)
@@ -1212,7 +1400,7 @@ const valley=(()=>{
  $('recover47').onclick=close
  $('home45').onclick=requestTravel
  // Overview samples the actual climate function. At street scale the atlas draws the live scene.
- const spans=[8192,2048,512,128,64,32],maps=new Map()
+ const spans=[SIZE,10240,2560,640,160,64,32],maps=new Map()
  let mx=0,my=0,level=0,grab=null,scheduled=false
  function mapColor(x,y){
   if(rim(x,y))return noise(x,y,30,49)>.58?'#ffeaca':'#996d56'
@@ -1277,7 +1465,7 @@ const valley=(()=>{
    const node=document.createElement('span'),key=document.createElement('i')
    key.style.background=colors[i][0];node.append(key,t.name);return node
   }))
-  grab=null;local?mapTo(4,player.x,player.y):mapTo(0,0,0)
+  grab=null;local?mapTo(spans.length-2,player.x,player.y):mapTo(0,0,0)
  }
  $('total45').onclick=()=>mapTo(0,0,0)
  $('city45').onclick=()=>mapTo(spans.length-1,0,0)

@@ -1,4 +1,4 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V53
+POKÉMON EVOLVED · VALLE DE ALBA · V54
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
@@ -7,7 +7,8 @@ Para activar las salas, instala Node.js 18 o posterior (comando node), abre una 
 EXPLORACIÓN
 Elige Aventura y un compañero. Empiezas en Villa Alba. El Centro Pokémon cura gratis y la tienda permite comprar y vender objetos.
 Toca el minimapa para ampliar la zona. También puedes consultar el mapa de la plaza. El norte queda arriba.
-El valle mide 8.192 por 8.192 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
+La extensión de los biomas se multiplicó por cinco en cada eje. El pueblo conserva su tamaño. El nombre de cada zona aparece al entrar.
+El valle mide 40.960 por 40.960 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
 Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida que te alejas de la villa, aparecen rivales más fuertes, hasta el nivel 100. Una cordillera rodea el océano y marca los límites del mapa. Acércate a un Pokémon que pasee fuera de la villa y usa la mano para iniciar un encuentro. Cada 100 EXP subes de nivel.
 
 ENCUENTROS Y VIDA
@@ -26,7 +27,13 @@ Durante una persecución, los bordes de la pantalla avisan del peligro. Los pers
 REGRESO A VILLA ALBA
 Volver a la plaza es gratis hasta 30 casillas del centro. Más lejos, cada casilla adicional cuesta $1. Se usa la distancia en línea recta, redondeada hacia arriba. El menú de pausa y la opción de reunirse en la plaza en multijugador muestran el mismo precio. Solo pagas al confirmar. Si te falta dinero, puedes acercarte para pagar menos. Volver caminando siempre es gratis.
 
+ENCUENTROS Y CAPTURA
+Se ha reducido un 20 % la probabilidad de ocupar cada punto de aparición. Las terceras fases solo pueden aparecer a partir del nivel 45 y pasan un filtro adicional del 8 %. Este cambio no afecta a la evolución de tu equipo. La probabilidad de captura se reduce un 10 % respecto a la versión anterior. La Master Ball sigue siendo infalible.
+
 CONTROLES
+El joystick aparece en el punto de arrastre y vuelve a la posición configurada al levantar el dedo. Los avisos se agrupan arriba, bajo los botones en vertical.
+Activa Primera persona en el menú de pausa. Es una vista experimental en perspectiva, con gráficos planos. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
+La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 22 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
 Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. También puedes tocar un destino. Fuera del pueblo, si no hay un Pokémon al alcance, la mano indica cuántas casillas faltan para el próximo objeto. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.

@@ -24,7 +24,7 @@ def sync_room(data):
     action = data.get('action')
     pos = data.get('position', {})
     if not isinstance(pos, dict) or not all(
-        type(pos.get(k)) in (int, float) and -4096.5 <= pos[k] < 4095.5
+        type(pos.get(k)) in (int, float) and -20480.5 <= pos[k] < 20479.5
         for k in ('x', 'y')
     ):
         raise ValueError('Posición incorrecta.')
