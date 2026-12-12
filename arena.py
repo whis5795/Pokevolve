@@ -1,11 +1,22 @@
 """Actividades de sala. Llamar siempre bajo room_lock."""
 import json
 import secrets
+import subprocess
 import sqlite3
 import time
 from pathlib import Path
 
-DATA = json.loads(Path(__file__).with_name('arena_data.json').read_text(encoding='utf8'))
+def engine(**payload):
+    try:
+        result = subprocess.run(['node', str(Path(__file__).with_name('battle.js'))],
+                                input=json.dumps(payload), capture_output=True,
+                                encoding='utf8', check=True, timeout=4)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        raise ValueError('No se pudo ejecutar battle.js. Comprueba Node.js en el servidor.') from exc
+
+
+DATA = engine(catalog=True)
 DB = Path(__file__).with_name('receipts.sqlite3')
 games = {}
 sizes = {'trade': 2, 'duel': 2, 'pair': 4, 'wild1': 2, 'wild2': 2}
@@ -52,7 +63,7 @@ def drop(code, seat):
 
 def monster(m):
     check(isinstance(m, dict))
-    number(m.get('id'), 1, len(DATA['species'])-1)
+    number(m.get('id'), 1, DATA['species'])
     number(m.get('lv'), 1, 100)
     check(type(m.get('shiny', False)) is bool)
     for field, limit in [('moves', 4), ('learnedMoves', 160)]:
@@ -90,61 +101,30 @@ def offer(o):
 
 def fighter(m, seat, side):
     monster(m)
-    lv = m['lv']
-    base = DATA['species'][m['id']]
-    stats = {k: (v-5)*2*lv//100+5 for k,v in base['s'].items()}
-    hp = (base['mhp']-60)*2*lv//100+lv+10
-    moves = {n: DATA['moves'][n][3] for n in m.get('moves',[]) if DATA['moves'][n][0]>0}
-    return dict(id=m['id'], lv=lv, shiny=m.get('shiny',False), seat=seat, side=side,
-                stats=stats, types=base['t'], hp=hp, max=hp, moves=moves, guard=False)
+    reserve = m.get('reserve', [])
+    check(isinstance(reserve,list) and len(reserve) <= (5 if seat else 0))
+    party = []
+    for record in [m]+reserve:
+        monster(record)
+        held = record.get('held')
+        check(held is None or held in DATA['items'])
+        party.append({k:record[k] for k in ('id','lv','moves','shiny','held') if k in record})
+    return dict(id=m['id'],lv=m['lv'],seat=seat,side=side,party=party)
 
 
-def resolve(g):
-    team, orders = g['team'], g['orders']
-    log = []
-    def enemies(f):
-        return [t for t in team if t['side'] != f['side'] and t['hp']]
-    for f in team:
-        if not f['seat'] and f['hp']:
-            moves = [n for n,p in f['moves'].items() if p]
-            orders[f['key']] = [secrets.choice(moves) if moves else '*', secrets.choice(enemies(f))['key']]
-        f['guard'] = orders.get(f['key'], [''])[0] == '-'
-    for f in sorted(team, key=lambda x: -x['stats']['spe']):
-        targets = enemies(f)
-        if not f['hp'] or not targets:
-            continue
-        move, target = orders[f['key']]
-        if move == '-':
-            log.append(f['key']+' se protege.')
-            continue
-        t = next((x for x in targets if x['key']==target), targets[0])
-        if move == '*':
-            power, kind, accuracy, drain = 50, '', 100, False
-        else:
-            f['moves'][move] -= 1
-            power, kind, accuracy, _, drain = DATA['moves'][move]
-        label = f['key']+' · '+('Forcejeo' if move=='*' else move)
-        if secrets.randbelow(100) >= accuracy:
-            log.append(label+' falló.')
-            continue
-        atk, defense = ('spa','spd') if kind and kind in DATA['special'] else ('atk','def')
-        dmg = (2*f['lv']/5+2)*power*f['stats'][atk]/t['stats'][defense]/50+2
-        mult = 1.5 if kind in f['types'] else 1
-        for ty in t['types']:
-            for row, factor in zip(DATA['chart'].get(kind,[]), (2,.5,0)):
-                if ty in row.split():
-                    mult *= factor
-        hit = min(t['hp'], max(1,int(dmg*mult*(.3 if t['guard'] else 1)))) if mult else 0
-        t['hp'] -= hit
-        if drain:
-            f['hp'] = min(f['max'], f['hp']+hit//2)
-        log.append(f"{label} → {t['key']} −{hit} PS" + (' · KO' if not t['hp'] else ''))
-    g.update(log=log, orders={}, turn=g['turn']+1)
-    alive = {f['side'] for f in team if f['hp']}
-    if len(alive)==1:
-        finish(g, 'Victoria de '+ ' y '.join(f['key'] for f in team if f['side'] in alive))
-    elif g['turn']>100:
-        finish(g, 'Empate tras 100 turnos.')
+def resolve(g, lineup=None):
+    try:
+        result = engine(lineup=lineup, state=g.get('state'), orders=g['orders'],
+                        seed=secrets.randbits(32))
+    except ValueError as error:
+        finish(g, str(error))
+        return
+    win = result.pop('win')
+    g.update(result, orders={}, turn=g['turn']+1)
+    if win == 2 or (win < 0 and g['turn']>100):
+        finish(g, 'Empate.')
+    elif win >= 0:
+        finish(g, 'Victoria de '+' y '.join(f['key'] for f in g['team'] if f['side']==win))
 
 
 def activity(code, seat, group, cmd):
@@ -196,7 +176,8 @@ def activity(code, seat, group, cmd):
                     team = picks+g['wild']
                     for i,f in enumerate(team):
                         f['key']='J'+str(f['seat']) if f['seat'] else 'S'+str(i-1)
-                    g.update(phase='battle', team=team, orders={}, turn=1, log=[])
+                    g.update(phase='battle', orders={}, turn=0)
+                    resolve(g, team)
                 g['until']=now+120
         elif op=='confirm' and phase=='review':
             check(cmd.get('key')==g['keys'][seat])
@@ -208,17 +189,25 @@ def activity(code, seat, group, cmd):
         elif op=='move' and phase=='battle':
             f=next(f for f in g['team'] if f['seat']==seat)
             move,target=cmd.get('move'),cmd.get('target')
-            check(f['hp'] and f['key'] not in g['orders'] and cmd.get('turn')==g['turn'])
-            check(isinstance(move,str) and (f['moves'].get(move,0)>0 or
-                  (move=='*' and not any(f['moves'].values())) or (move=='-' and not f['guard'])))
-            check(any(t['key']==target and t['side']!=f['side'] and t['hp'] for t in g['team']))
-            g['orders'][f['key']]=[move,target]
-            if all(not t['seat'] or not t['hp'] or t['key'] in g['orders'] for t in g['team']):
+            check(f['active'] and f['key'] not in g['orders'] and cmd.get('turn')==g['turn'])
+            if cmd.get('swap') is not None:
+                slot = number(cmd['swap'], 0, 5)
+                check(any(m['slot']==slot for m in f['reserves']))
+                order = dict(swap=slot)
+            else:
+                check(not f['required'] and move in (f['usable'] or ['*']))
+                check(any(t['key']==target and t['side']!=f['side'] and t['hp'] for t in g['team']))
+                order = dict(move=move,target=target)
+            g['orders'][f['key']]=order
+            if all(not t['seat'] or not t['active'] or t['key'] in g['orders'] for t in g['team']):
                 resolve(g)
                 g['until']=now+120
     if not g:
         return None
-    out={k:g[k] for k in ('ids','mode','phase','uid','turn','team','log','result','wild') if k in g}
+    out={k:g[k] for k in ('ids','mode','phase','uid','turn','team','log','effects','weather','result','wild') if k in g}
+    if 'team' in out:
+        out['team']=[f if f['seat']==seat else {k:v for k,v in f.items() if k not in ('moves','usable','reserves')}
+                     for f in g['team']]
     out.update(picked=list(g['picks']),confirmed=list(g['ready']),ordered=list(g.get('orders',{})))
     if g['keys']:
         out.update(offers=g['picks'],key=g['keys'][seat])

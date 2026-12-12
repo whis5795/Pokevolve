@@ -52,6 +52,34 @@ class RoomTest(unittest.TestCase):
         self.assertTrue(arena.recover(a)['mon']['shiny'])
         self.assertEqual(arena.recover(b),dict(cash=30,item='ball',count=2,mon=None))
 
+    def test_status_and_switch(self):
+        self.uid = self.send(1,'invite',mode='duel',peers=[2])['uid']
+        reserve = dict(id=2,lv=12,moves=['Placaje'])
+        for i in (1,2):
+            self.send(i,'ready',pick=dict(id=1,lv=10,moves=['Gruñido'],reserve=[reserve]))
+        self.send(1,'move',turn=1,swap=1)
+        game=self.send(2,'move',turn=1,target='J1',move='Gruñido')
+        self.assertEqual(game['team'][0]['id'],2)
+        self.assertEqual(game['team'][1]['moves']['Gruñido'],39)
+        self.assertEqual(game['effects'][0]['phase'],'status')
+        self.assertEqual(game['effects'][0]['target'],0)
+        self.assertNotIn('state',game)
+        self.assertNotIn('reserves',game['team'][0])
+
+    def test_forced_replacement(self):
+        self.uid = self.send(1,'invite',mode='duel',peers=[2])['uid']
+        reserve = dict(id=2,lv=12,moves=['Placaje'])
+        self.send(1,'ready',pick=dict(id=1,lv=1,moves=['Gruñido'],reserve=[reserve]))
+        self.send(2,'ready',pick=dict(id=3,lv=100,moves=['Rapidez']))
+        self.send(1,'move',turn=1,move='Gruñido',target='J2')
+        game=self.send(2,'move',turn=1,move='Rapidez',target='J1')
+        self.assertTrue(game['team'][0]['required'])
+        self.assertFalse(game['team'][1]['active'])
+        game=self.send(1,'move',turn=2,swap=1)
+        self.assertEqual(game['team'][0]['id'],2)
+        self.assertTrue(all(f['active'] for f in game['team']))
+        self.assertIn('J1',game['log'][0])
+
     def test_modes(self):
         mon = dict(id=1,lv=10,moves=['Placaje'])
         for mode in ['duel','pair','wild1','wild2']:

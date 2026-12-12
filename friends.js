@@ -124,7 +124,7 @@ const Friends=(()=>{
    },'action45')
    mode.onchange=setup;setup()
   }
-  function fightPick(m){return {id:m.id,lv:m.lv,shiny:!!m.shiny,moves:storyMoveNames(m)}}
+  function fightPick(m){return {id:m.id,lv:m.lv,shiny:!!m.shiny,moves:storyMoveNames(m),held:m.held||null}}
   function invite(){
    const trade=game.mode==='trade'
    if(game.wild.length)node(root,'p',game.wild.map(name).join(' + '))
@@ -135,8 +135,8 @@ const Friends=(()=>{
    if(!options.length)return node(root,'p','Cura a tu equipo antes de combatir.')
    const mon=select(root,trade?'Pokémon que entregas':'Elige tu Pokémon',options)
    if(!trade){
-    node(root,'p','Combate amistoso con PS y PP completos. Usa ataques directos o protégete. Tu partida queda intacta.')
-    return button(root,'Listo para luchar',()=>send('ready',{pick:fightPick(advSave.party[+mon.value])}),'action45')
+    node(root,'p','Combate amistoso con PS y PP completos. Puedes cambiar a otro miembro consciente de tu equipo. Tu partida queda intacta.')
+    return button(root,'Listo para luchar',()=>send('ready',{pick:{...fightPick(advSave.party[+mon.value]),reserve:advSave.party.filter((m,i)=>i!==+mon.value&&makeStoryMon(m).hp).map(fightPick)}}),'action45')
    }
    const item=select(root,'Objeto',[['','Ninguno'],...Object.entries(advSave.bag).filter(([k,v])=>v&&STORY_ITEMS[k]).map(([k,v])=>[k,STORY_ITEMS[k].n+' ×'+v])])
    const row=node(root,'div','','grid52')
@@ -177,29 +177,72 @@ const Friends=(()=>{
     send('confirm',{key:game.key})
    },'action45')
   }
+  let played=''
+  function effects(cards){
+   const key=game.uid+'-'+game.turn
+   if(played===key||!game.effects?.length||reducedFX())return
+   played=key
+   const canvas=node(root,'canvas','','effects53')
+   const ctx=canvas.getContext('2d'),queue=game.effects.slice()
+   const center=el=>({x:el.offsetLeft+el.offsetWidth/2,y:el.offsetTop+el.offsetHeight/2})
+   function next(){
+    if(!canvas.isConnected)return
+    if(!queue.length)return canvas.remove()
+    const event=queue.shift(),a=cards[event.s],b=cards[event.target]
+    canvas.width=root.clientWidth;canvas.height=root.clientHeight
+    const from=center(a),to=center(b),start=performance.now()
+    const duration=event.repeat?220:490
+    a.animate([{transform:'translateY(0)'},{transform:'translateY(-7px)'},{transform:'translateY(0)'}],duration*.65)
+    function frame(now){
+     if(!canvas.isConnected)return
+     const t=Math.min(1,(now-start)/duration)
+     ctx.clearRect(0,0,canvas.width,canvas.height)
+     ctx.save()
+     fx34Scene(ctx,t,canvas.width,canvas.height,event,from,to)
+     ctx.restore()
+     if(t<1)requestAnimationFrame(frame)
+     else next()
+    }
+    requestAnimationFrame(frame)
+   }
+   requestAnimationFrame(next)
+  }
   function battle(){
    const mine=game.team.find(f=>f.seat===me)
-   node(root,'b','Turno '+game.turn)
+   const cards=[],weather={sun:'Sol',rain:'Lluvia',sand:'Tormenta de arena',hail:'Granizo'}
+   node(root,'b','Turno '+game.turn+(game.weather?' · '+weather[game.weather]:'') )
    for(const side of [1-mine.side,mine.side]){
     const row=node(root,'div','','grid52')
     for(const f of game.team.filter(f=>f.side===side)){
      const card=node(row,'div','','card52'+(f===mine?' mine52':''))
-     sprite(card,f,side===mine.side)
+     sprite(card,f,side===mine.side);cards[game.team.indexOf(f)]=card.querySelector('i')
      node(card,'b',f.key+' · '+name(f))
      const bar=node(card,'progress');bar.max=f.max;bar.value=f.hp
-     node(card,'small',f.hp?f.hp+' / '+f.max+' PS':'Fuera de combate')
+     node(card,'small',f.hp?f.hp+' / '+f.max+' PS '+f.status:'Fuera de combate')
     }
    }
-   if(game.log.length)node(root,'small',game.log.join('  •  '))
+   effects(cards)
+   if(game.log.length)node(root,'small',game.log.join('  •  '),'log53')
    if(game.phase==='end')return
-   if(!mine.hp||game.ordered.includes(mine.key))return node(root,'p',mine.hp?'Esperando los demás turnos…':'Tu aliado sigue en combate.')
+   if(game.ordered.includes(mine.key))return node(root,'p','Esperando los demás turnos…')
+   if(!mine.active)return node(root,'p',mine.hp?'Esperando un cambio…':'Tu aliado sigue en combate.')
+   if(mine.reserves.length){
+    const row=node(root,'div','','grid52')
+    const swap=select(row,mine.required?'Elige sustituto':'Equipo',mine.reserves.map(m=>[m.slot,name(m)+' · '+m.hp+' PS']))
+    button(row,'Cambiar',()=>send('move',{turn:game.turn,swap:+swap.value}),'action45')
+   }
+   if(mine.required)return
    const targets=game.team.filter(f=>f.side!==mine.side&&f.hp)
    const target=select(root,'Objetivo',targets.map(f=>[f.key,f.key+' · '+name(f)]))
    const row=node(root,'div','','grid52')
    const attack=move=>send('move',{target:target.value,turn:game.turn,move})
-   for(const [n,pp] of Object.entries(mine.moves))button(row,n+' · '+pp+' PP',()=>attack(n)).disabled=!pp
-   if(!Object.values(mine.moves).some(Boolean))button(row,'Forcejeo',()=>attack('*'))
-   button(row,'Proteger',()=>attack('-')).disabled=mine.guard
+   for(const [n,pp] of Object.entries(mine.moves)){
+    const b=button(row,n+' · '+pp+' PP',()=>attack(n))
+    b.disabled=!mine.usable.includes(n)
+    const v=STORY_MOVE_DEX.get(n)
+    if(v){b.title=moveDescription(v);b.style.borderLeft='5px solid '+TC[v.t]}
+   }
+   if(!mine.usable.length)button(row,'Forcejeo',()=>attack('*'))
   }
   function paint(){
    root.replaceChildren()
