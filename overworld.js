@@ -2008,6 +2008,7 @@ const valley=(()=>{
   advSave.ruinFlags??=[]
   advSave.visited??=[0];if(!advSave.visited.includes(0))advSave.visited.push(0)
   advSave.pins??=[]
+  if(!advSave.ownsBike)advSave.bike=false
   $('bike64').setAttribute('aria-pressed',String(!!advSave.bike))
   refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
   poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)
@@ -2472,6 +2473,10 @@ const valley=(()=>{
  })
  function toggleBike(){
   if(modal||editing)return
+  if(!advSave.ownsBike){
+   const {level,price}=STORY_ITEMS.bike
+   return message('Bicicleta · Tienda desde nivel '+level+' · '+price.toLocaleString('es-ES')+' ₽')
+  }
   advSave.bike=!advSave.bike;running=false;$('speed45').setAttribute('aria-pressed','false')
   $('bike64').setAttribute('aria-pressed',String(advSave.bike))
   persistAdventure();message(advSave.bike?'Bicicleta · En tierra':'A pie',1300)

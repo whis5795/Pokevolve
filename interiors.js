@@ -311,10 +311,12 @@ const interior=(()=>{
  const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT',material:'Materiales',fish:'Peces'}
  function stock(){
   const end=Math.min(unlocks.length,2*(playerRank()-1))
-  return [...(playerRank()>=3?['rod']:[]),...unlocks.slice(0,end).reverse(),...basic]
+  const bike=playerRank()>=STORY_ITEMS.bike.level&&!advSave.ownsBike
+  return [...(bike?['bike']:[]),...(playerRank()>=3?['rod']:[]),...unlocks.slice(0,end).reverse(),...basic]
  }
  function price(k){return mode==='buy'?STORY_ITEMS[k].price:sellUnit(k)}
  function maxUnits(k){
+  if(k==='bike')return mode==='buy'&&!advSave.ownsBike&&playerRank()>=STORY_ITEMS.bike.level&&advSave.money>=price(k)?1:0
   const bag=advSave.bag[k]||0
   return mode==='buy'?Math.min(999-bag,Math.floor(advSave.money/price(k))):bag
  }
@@ -361,6 +363,8 @@ const interior=(()=>{
   const fresh=new Set(buy&&rank>1?unlocks.slice(2*(rank-2),2*(rank-1)):[])
   if(rank===2)next.push('rod')
   if(rank===3)fresh.add('rod')
+  if(rank+1===STORY_ITEMS.bike.level&&!advSave.ownsBike)next.unshift('bike')
+  if(rank===STORY_ITEMS.bike.level)fresh.add('bike')
   $('countItems55').textContent=buy&&!query&&category==='all'?
    (next.length?'En nivel '+(rank+1)+'  ·  '+next.map(k=>STORY_ITEMS[k].n).join(' y '):'Catálogo completo'):
    results.length+(results.length===1?' artículo':' artículos')
@@ -538,7 +542,9 @@ const interior=(()=>{
   $('trade50').onclick=()=>{
    if(selected!==k||action||amount>maxUnits(k)||(buy&&!stock().includes(k)))return
    const n=amount*(buy?1:-1)
-   advSave.money-=price(k)*n;advSave.bag[k]+=n
+   advSave.money-=price(k)*n
+   if(k==='bike')advSave.ownsBike=true
+   else advSave.bag[k]+=n
    const xp=awardPlayer(mode,2+Math.min(4,Math.floor(price(k)*amount/1500)))
    persistAdventure();refreshQuickItems()
    action=buy?'purchase':'sale';started=performance.now()

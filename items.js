@@ -35,6 +35,10 @@ const itemIconArt=(()=>{
   }
   if(k==='everstone')return path('M5 32L12 14L29 6L44 13L51 31L38 46L18 48Z','#71899f')+fill('M12 15L29 7L22 25L7 31Z','#c3dce2')+fill('M29 7L43 14L48 28L22 25Z','#a0b3c1')+fill('M23 26L50 31L37 45L19 47Z','#45536a')+line('M29 29C41 14 45 39 33 33L23 25C12 16 10 39 21 33L29 27','#f2edcd',3)+glint
   if(k==='rod')return line('M8 48Q26 9 43 6',ink,7)+line('M8 48Q26 9 43 6',gold,3)+line('M8 48L14 36','#c76b3c',5)+circle(21,37,6,'#55d5bf')+circle(21,37,2,ivory)+line('M43 6V40Q43 49 36 42',ink,2)+circle(43,30,7,ivory)+path('M36 30A7 7 0 0 1 50 30Z','#f46659')
+  if(k==='bike')return [13,43].map(x=>circle(x,35,10,'#d6f3e9',ink,3)+circle(x,35,7,'none','#70b0b5',1.5)).join('')+
+   line('M13 35L22 21H36L27 35H13M27 35L19 15M43 35L34 11H41',ink,5)+
+   line('M13 35L22 21H36L27 35H13M27 35L19 15M43 35L34 11H41','#f58049',2.6)+
+   line('M14 15H23M39 11H42',ink,4)+circle(27,35,3,gold,ink,1.5)
   if(k==='wood')return [[5,32],[22,32],[13,18]].map(([x,y])=>`<g transform="translate(${x} ${y})">`+path('M2 3L14 -7Q28 -11 26 4L14 14Z','#aa5c33')+line('M14 5L22 -2','#f3ad54',2)+circle(8,9,8,'#ffcf81')+circle(8,9,4,'none','#ad6032',1.6)+'</g>').join('')
   if(k==='wildEgg'||held?.art==='egg')return path('M10 33C10 20 20 5 28 5S46 20 46 33C46 56 10 56 10 33Z',ivory)+fill('M12 39Q32 53 43 22Q51 52 23 48Q14 46 12 39','#d6c9ac')+circle(22,23,6,'#46bd99','none')+circle(36,36,7,'#46bd99','none')+circle(19,39,3,'#46bd99','none')+glint
   if(stone||k==='revive'){

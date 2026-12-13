@@ -1,4 +1,4 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V66
+POKÉMON EVOLVED · VALLE DE ALBA · V67
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
@@ -78,7 +78,7 @@ Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas e
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
 Para mover los botones, abre Menú > Ajustes > Controles > Organizar botones en pantalla, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
-La bicicleta está disponible desde el inicio. Usa el botón bajo el minimapa o B. En el agua pasas automáticamente a Surf si lo conoce tu equipo.
+Desde el nivel 10 de entrenador puedes comprar la bicicleta en la tienda por 8.000 ₽. Es una compra única y permanente que se conserva si te noquean. Usa el botón bajo el minimapa o B. En el agua pasas automáticamente a Surf si lo conoce tu equipo.
 En PC usa WASD o las flechas para moverte, Mayús para correr, M para el mapa, F para pescar, E o clic izquierdo para interactuar y X o clic derecho para cancelar. En primera persona, haz clic en el terreno para capturar el ratón y mirar alrededor. Esc libera el cursor.
 
 MULTIJUGADOR
