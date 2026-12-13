@@ -442,7 +442,7 @@ const valley=(()=>{
  function stamina(dt,sprinting){
   const bar=$('energy54'),box=$('endurance54')
   const before=advSave.stamina
-  advSave.stamina=clamp(before+dt*(sprinting?-100/22:100/9),0,100)
+  advSave.stamina=clamp(before+dt*(sprinting?-100/8.8:100/9),0,100)
   if(advSave.stamina===0&&!tired){
    tired=true
    message('Sin resistencia · Recupera el aliento',1800)
@@ -1325,7 +1325,7 @@ const valley=(()=>{
  function pause(){
   popup('pause45')
   $('priceHome49').textContent=quote().label
-  $('info45').textContent=advSave.avatar.name+' · Nivel '+playerRank()+' · '+(advSave.playerXP||0)%100+'/100 EXP · $'+advSave.money+' · Hallazgo en '+Math.ceil(advSave.stepsToLoot)+' casillas'
+  AlbaMenus.pause()
  }
  function search(chosen){
   if(inTown(player.x,player.y)||encounterBusy)return
@@ -1389,7 +1389,7 @@ const valley=(()=>{
   $('enter46').hidden=!!membership;$('joined46').hidden=!membership
   $('multi46').dataset.live=String(!!membership)
   $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
-  $('code46').textContent=membership?'Sala '+membership.code:''
+  $('code46').textContent=membership?'Sala '+membership.code+(window.POKE_FIREBASE?.databaseURL&&membership.id===1?' · Anfitrión':''):''
   if(membership)$('message46').textContent='Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
  }
  function leave(){
@@ -1399,10 +1399,12 @@ const valley=(()=>{
   if(old)request('leave',old).catch(()=>{})
  }
  async function request(action,session){
-  if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde server.py.')
+  if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde una página web.')
   const look={}
   for(const o of OPTIONS)look[o.k]=advSave.avatar[o.k]
   const data={...session,action,look,position:{x:player.x,y:player.y,dir:player.dir,heading:heading(player)}}
+  if(window.POKE_FIREBASE?.databaseURL===null)throw Error('Falta configurar la URL de Realtime Database.')
+  if(window.POKE_FIREBASE?.databaseURL)return FirebaseParty.request(data)
   const response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Este alojamiento necesita el servidor de Pokevolve para jugar en grupo.')
   const result=await response.json()

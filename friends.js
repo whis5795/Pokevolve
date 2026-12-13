@@ -29,10 +29,15 @@ const Friends=(()=>{
   async function attempt(){
    dialog.textContent='Comprobando transferencia…'
    try{
+    let data
+    if(pending.firebase)data={receipt:await FirebaseParty.recover(pending)}
+    else{
     const res=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({action:'recover',key:pending.key,position:{x:0,y:0}}),signal:AbortSignal.timeout(6000)})
-    const data=await res.json()
-    if(!res.ok||!Object.hasOwn(data,'receipt')||save!==advSave)throw Error()
+    data=await res.json()
+    if(!res.ok||!Object.hasOwn(data,'receipt'))throw Error()
+    }
+    if(save!==advSave)throw Error()
     const current=JSON.parse(localStorage.getItem(adventureStorageKey()))
     if(current?.pending52?.key!==pending.key){location.reload();return}
     const next={...save,...(data.receipt?preview(pending.out,data.receipt):{})}
@@ -172,7 +177,7 @@ const Friends=(()=>{
    if(game.confirmed.includes(me)||advSave.pending52)return node(root,'p','Esperando confirmación de J'+other+'…')
    button(root,'Confirmar transferencia',()=>{
     preview(out,inc)
-    advSave.pending52={key:game.key,out}
+    advSave.pending52={key:game.key,out,...(window.POKE_FIREBASE?.databaseURL?{firebase:true,incoming:inc}:{})}
     if(!persistAdventure()){delete advSave.pending52;throw Error('No se pudo guardar.')}
     send('confirm',{key:game.key})
    },'action45')

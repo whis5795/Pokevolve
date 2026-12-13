@@ -1,8 +1,8 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V57
+POKÉMON EVOLVED · VALLE DE ALBA · V60
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
-Para activar las salas, instala Node.js 18 o posterior (comando node), abre una terminal en la carpeta extraída, ejecuta python server.py con Python 3.9 o posterior y visita http://localhost:8090 en el mismo equipo. Mantén la terminal abierta mientras juegas. Si tu sistema usa el comando python3, ejecuta python3 server.py.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
 
 EXPLORACIÓN
 Elige Aventura y un compañero. Empiezas en Villa Alba. El Centro Pokémon cura gratis y la tienda permite comprar y vender objetos.
@@ -32,7 +32,7 @@ Al talar, comprar, vender, encontrar objetos, abrir huevos, capturar o vencer en
 Cada 100 EXP subes un nivel. La tienda comienza con 35 artículos y añade dos por nivel hasta completar los 133 en el nivel 50. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
 En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer en unos diez minutos.
 Con Surf en el equipo puedes cruzar lagos y mar al caminar hacia el agua. Si el equipo pierde Surf en el agua, vuelves a la última orilla o a la plaza.
-En la tienda elige Comprar o Vender, filtra por categoría y toca el artículo. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
+En la tienda elige Comprar o Vender, filtra por categoría y toca el botón del artículo. La categoría MT muestra las máquinas disponibles y el nivel necesario para las demás. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
 
 MÚSICA Y AMBIENTE
 Toca la pantalla o pulsa una tecla para activar el audio del navegador. Usa los controles de Música y Efectos en Ajustes. La música cambia al pasar de una zona a otra. Hay siete temas de exploración, más música para el menú, la tienda, el centro, los combates y las persecuciones. Los sonidos ambientales y las llamadas de las criaturas son sintetizados.
@@ -47,7 +47,7 @@ Se ha reducido un 20 % la probabilidad de ocupar cada punto de aparición. Las t
 CONTROLES
 El joystick aparece en el punto de arrastre y vuelve a la posición configurada al levantar el dedo. Los avisos se agrupan arriba, bajo los botones en vertical.
 En Ajustes > Cámara puedes activar Primera persona y graduar la sensibilidad del giro del 25 % al 200 % (inicialmente 100 %). En esta vista las copas de los árboles son más altas. Ajusta el campo de visión (FOV) entre 55° y 105° sobre el eje más largo de la pantalla. Empieza en 80° y es independiente del zoom clásico. Desliza en la mitad derecha para mirar y usa la izquierda para moverte. En PC usa WASD y gira con las flechas izquierda y derecha. El desplazamiento tocando un destino está disponible en la vista clásica.
-La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 22 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
+La barra amarilla solo aparece al correr en movimiento. Una carga completa permite correr 8,8 segundos y se recarga en 9 segundos al caminar o estar quieto. Si se agota, caminarás hasta recuperar el 50 %.
 Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas en Ajustes o en el menú de pausa. La preferencia se guarda en este navegador.
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
@@ -55,18 +55,17 @@ Para mover los botones, abre Menú > Ajustes > Controles > Organizar botones en 
 En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interactuar.
 
 MULTIJUGADOR
-En una red local de confianza, ejecuta server.py en un solo equipo. Los demás dispositivos de la misma red deben abrir la dirección de ese equipo, por ejemplo http://192.168.1.20:8090 si su IP local es 192.168.1.20.
 Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
-Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. Las salas son temporales y se cierran al detener el servidor. Abrir index.html directamente o usar un alojamiento estático permite jugar en solitario.
+Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. La sala se cierra al desconectarse el anfitrión. Abrir index.html directamente permite jugar en solitario.
 
 ACTIVIDADES ENTRE AMIGOS
 Abre Multijugador dentro de la sala y elige una actividad y los números de jugador. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir o perder la conexión cancela una actividad sin terminar.
 
 Intercambiar o regalar. Cada participante ofrece monedas, un tipo de objeto con su cantidad y hasta un Pokémon del equipo con su objeto equipado. Puedes combinar las tres cosas. Para recibir un regalo presenta una oferta vacía. Revisa las dos ofertas antes de confirmar. Ambos deben confirmar y conservar espacio en la mochila y al menos un Pokémon consciente en un equipo de hasta seis.
-Usa una sola pestaña por partida. Las partidas se guardan en el navegador y pueden modificarse, así que juega con amigos de confianza. El servidor guarda recibos de las transferencias completadas en receipts.sqlite3. Mantén ese archivo en almacenamiento persistente y privado al actualizar. Si se corta la conexión al confirmar, vuelve a abrir la misma partida en el mismo servidor para recuperar el resultado.
+Usa una sola pestaña por partida. Las partidas se guardan en el navegador y pueden modificarse, así que juega con amigos de confianza. Firebase conserva las confirmaciones. Si se corta la conexión al confirmar, vuelve a abrir la misma partida en el mismo navegador para recuperar el resultado.
 
 Combates amistosos. Cada persona elige un Pokémon consciente y comienza con PS y PP completos. Se puede jugar un duelo, elegir un aliado y dos rivales, o cooperar contra uno o dos salvajes del bioma del anfitrión. Si hay uno cerca se usará como primer rival. S1 y S2 son los salvajes.
-Elige el objetivo y un movimiento, o cambia de Pokémon. Los demás miembros conscientes de tu equipo participan como reservas. Si el activo cae, elige un sustituto. El servidor ejecuta el mismo battle.js de la aventura para resolver prioridades, efectos, estados, objetos equipados, clima y cambios. Cada participante controla su propio equipo. Las animaciones de sala siguen los eventos del turno y se pueden reducir en Ajustes. En estos combates amistosos no hay uso de mochila, capturas, premios ni cambios permanentes de PS o PP.
+Elige el objetivo y un movimiento, o cambia de Pokémon. Los demás miembros conscientes de tu equipo participan como reservas. Si el activo cae, elige un sustituto. El anfitrión ejecuta el mismo battle.js de la aventura para resolver prioridades, efectos, estados, objetos equipados, clima y cambios. Cada participante controla su propio equipo. Las animaciones de sala siguen los eventos del turno y se pueden reducir en Ajustes. En estos combates amistosos no hay uso de mochila, capturas, premios ni cambios permanentes de PS o PP.
 
 PARTIDAS
 La partida guarda tu posición al detenerte. Abre Menú y elige Guardar y salir antes de cerrar el navegador.

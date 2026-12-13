@@ -311,20 +311,39 @@ const interior=(()=>{
   cats.replaceChildren(...filters.map(k=>new Option(types[k],k)))
   cats.value=category
   const query=normalize($('find55').value.trim()),sort=$('order55').value
-  const results=keys.filter(k=>(category==='all'||packType(k)===category)&&normalize(STORY_ITEMS[k].n).includes(query))
-  if(sort==='name')results.sort((a,b)=>STORY_ITEMS[a].n.localeCompare(STORY_ITEMS[b].n,'es'))
+  const machines=category==='mt'
+  list.classList.toggle('machines58',machines)
+  $('order55').options[0].textContent=machines?'Número':'Novedad'
+  const locked=new Set(buy&&machines?Object.keys(MT_DATA).filter(k=>!keys.includes(k)):[])
+  const results=[...keys,...locked].filter(k=>(category==='all'||packType(k)===category)&&normalize(STORY_ITEMS[k].n).includes(query))
+  const label=k=>machines?MT_DATA[k].move:STORY_ITEMS[k].n
+  if(machines&&sort==='new')results.sort((a,b)=>MT_DATA[a].code.localeCompare(MT_DATA[b].code))
+  if(sort==='name')results.sort((a,b)=>label(a).localeCompare(label(b),'es'))
   if(sort==='low'||sort==='high')results.sort((a,b)=>(price(a)-price(b))*(sort==='low'?1:-1))
   const rank=playerRank(),next=unlocks.slice(2*(rank-1),2*rank)
   const fresh=new Set(buy&&rank>1?unlocks.slice(2*(rank-2),2*(rank-1)):[])
   $('countItems55').textContent=buy&&!query&&category==='all'?
    (next.length?'En nivel '+(rank+1)+'  ·  '+next.map(k=>STORY_ITEMS[k].n).join(' y '):'Catálogo completo'):
    results.length+(results.length===1?' artículo':' artículos')
+  if(locked.size){
+   results.sort((a,b)=>Number(locked.has(a))-Number(locked.has(b)))
+   const pending=results.filter(k=>locked.has(k)).length
+   $('countItems55').textContent=(results.length-pending)+' en venta · '+pending+' por desbloquear'
+  }
   const shelf=document.createDocumentFragment()
   for(const k of results){
-   const item=STORY_ITEMS[k],b=actButton('',()=>order(k,b),'ware50'),owned=advSave.bag[k]||0
+   const item=STORY_ITEMS[k],b=actNode('article','ware50'),owned=advSave.bag[k]||0
+   const level=locked.has(k)?2+Math.floor(unlocks.indexOf(k)/2):0
+   const verb=buy?'Comprar':'Vender'
+   const button=actButton(level?'Nv. '+level:verb,()=>order(k,button),'shopAction58')
+   button.disabled=!!level
    b.dataset.key=k;b.dataset.type=packType(k)
-   b.setAttribute('aria-label',(fresh.has(k)?'Nuevo. ':'')+item.n+', '+price(k)+' pokémonedas. En mochila '+owned+(buy&&price(k)>advSave.money?'. Saldo insuficiente':''))
-   b.innerHTML=itemIconArt(k)+'<span class="tag55">'+(fresh.has(k)?'Nuevo':types[packType(k)])+'</span><b>'+packEsc(item.n)+'</b><span class="price55"><strong>'+coins(price(k))+'</strong><span title="En mochila">×'+owned+'</span></span>'
+   button.setAttribute('aria-label',(level?'Disponible en nivel '+level:verb)+' '+item.n+', '+price(k)+' pokémonedas. En mochila '+owned+(buy&&price(k)>advSave.money?'. Saldo insuficiente':''))
+   const tag=machines?MT_DATA[k].code+(fresh.has(k)?' · Nueva':''):(fresh.has(k)?'Nuevo':types[packType(k)])
+   b.innerHTML=itemIconArt(k)+'<span class="tag55">'+tag+'</span><b>'+packEsc(label(k))+'</b><span class="price55"><strong>'+coins(price(k))+'</strong><span title="En mochila">×'+owned+'</span></span>'
+   b.append(button)
+   if(level)b.classList.add('locked58')
+   else b.onclick=e=>{if(!button.contains(e.target))button.click()}
    if(fresh.has(k))b.classList.add('fresh55')
    if(!maxUnits(k))b.classList.add('costly50')
    shelf.append(b)
@@ -368,7 +387,7 @@ const interior=(()=>{
    persistAdventure();refreshQuickItems()
    action=buy?'purchase':'sale';started=performance.now()
    albaSound.cue(action);closeOrder(false);inventory(true)
-   const target=desk.querySelector('[data-key="'+k+'"]')||$('find55')
+   const target=desk.querySelector('[data-key="'+k+'"] .shopAction58')||$('find55')
    target.focus({preventScroll:true})
    motion($('money50'),[{transform:'scale(1.18)',color:'#ffffff'},{transform:'scale(1)',color:'#ffda87'}])
    notice((buy?'Compraste ':'Vendiste ')+item.n+' ×'+amount+' · +'+xp+' EXP')

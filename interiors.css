@@ -106,15 +106,15 @@
 #indoor50 .tools55 input::placeholder{color:#b9d1ce}
 #indoor50 .tools55 select:focus-visible{outline:2px solid var(--gold)}
 #indoor50 #countItems55{color:#a3e7ce;line-height:1.25;font-weight:650}
-#indoor50 #wares50{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:9px;align-content:start;padding:1px 3px 8px 1px}
+#indoor50 #wares50{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:9px;align-content:start;padding:1px 3px 8px 1px}
 #wares50 .empty50{grid-column:1/-1}
-#indoor50 .ware50{--accent:#157966;min-height:132px;height:auto;position:relative;display:grid;grid-template-rows:56px 1fr auto;text-align:left;justify-content:stretch;gap:6px;padding:9px 10px 10px;color:#203e45;background:linear-gradient(#fff8e8,#ffecc4);border:2px solid #ffe2a5;border-radius:15px;box-shadow:inset 0 -3px #d7b780,0 3px #08202b;overflow:hidden}
+#indoor50 .ware50{--accent:#157966;min-height:132px;height:auto;position:relative;display:grid;grid-template-rows:56px 1fr auto auto;cursor:pointer;text-align:left;justify-content:stretch;gap:6px;padding:9px 10px 10px;color:#203e45;background:linear-gradient(#fff8e8,#ffecc4);border:2px solid #ffe2a5;border-radius:15px;box-shadow:inset 0 -3px #d7b780,0 3px #08202b;overflow:hidden}
 #indoor50 .ware50[data-type=mt]{--accent:#6750ae}
 #indoor50 .ware50[data-type=ball]{--accent:#265f94}
 #indoor50 .ware50[data-type=med]{--accent:#ac374b}
 #indoor50 .ware50[data-type=stone]{--accent:#995311}
 #indoor50 .ware50[data-type=candy]{--accent:#933978}
-#indoor50 .ware50:enabled:hover,#indoor50 .ware50:focus-visible{background:#fff9eb;border-color:#7fe0bf;outline:2px solid #0b766a;outline-offset:-4px}
+#indoor50 .ware50:not(.locked58):hover,#indoor50 .ware50:focus-within{background:#fff9eb;border-color:#7fe0bf;outline:2px solid #0b766a;outline-offset:-4px}
 #indoor50 .ware50 .bag-art{background:radial-gradient(circle at 50% 50%,#fffdf1 28%,transparent 29%),radial-gradient(circle at 50% 50%,#fff8 35%,transparent 36%),repeating-linear-gradient(-45deg,#ffffff45 0 5px,transparent 5px 10px),color-mix(in srgb,var(--accent) 25%,#fff9df);height:56px;width:100%;box-shadow:inset 0 -2px #593f2724;filter:none}
 #indoor50 .ware50 svg,#indoor50 .summary50 svg{width:52px;height:52px;filter:drop-shadow(0 2px 1px #152b3830)}
 #indoor50 .summary50 .bag-art{width:60px;height:60px;flex:none}
@@ -136,7 +136,7 @@
  #indoor50[data-kind=shop] .desk50:before{height:9px}
  #indoor50[data-kind=shop] #services50{gap:4px}
  #indoor50 .tools55 :is(input,select){min-height:33px;padding:4px}
- #indoor50 .ware50{min-height:108px;padding:5px 7px 8px;gap:4px;grid-template-rows:45px 1fr auto}
+ #indoor50 .ware50{min-height:108px;padding:5px 7px 8px;gap:4px;grid-template-rows:45px 1fr auto auto}
  #indoor50 .ware50 .bag-art,#indoor50 .ware50 svg{height:45px}
 }
 
@@ -190,3 +190,16 @@
  #birth56 .stage56{width:40dvh}
  #birth56 .scene56{gap:2px}
 }
+#indoor50 .ware50 .shopAction58{background:#126455;border:1px solid #094b42;color:white;min-height:40px;width:100%;padding:6px;box-shadow:inset 0 -3px #0002;font-size:13px}
+#indoor50 .ware50 .shopAction58:enabled:hover{background:#087866}
+#indoor50 .shopAction58:focus-visible{outline:3px solid #ffcc68;outline-offset:-4px}
+#indoor50 #wares50.machines58{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+#indoor50 .machines58 .ware50{grid-template-columns:46px minmax(0,1fr) auto;grid-template-rows:auto auto auto;min-height:0;gap:3px 9px;align-items:center;padding:8px 9px 10px}
+#indoor50 .machines58 .bag-art{grid-area:1/1/4/2;height:46px;background:none;box-shadow:none}
+#indoor50 .machines58 svg{width:46px;height:46px}
+#indoor50 .machines58 .tag55{position:static;justify-self:start;font-size:11px;padding:2px 5px}
+#indoor50 .machines58 .price55{justify-content:start;gap:12px;flex-wrap:wrap}
+#indoor50 .machines58 .shopAction58{grid-area:1/3/4/4;min-width:82px;background:#59429c;border-color:#41317b}
+#indoor50 .machines58 .shopAction58:enabled:hover{background:#7057bd}
+#indoor50 .ware50.locked58{background:#e2e7ed;border-color:#b8c6d2;box-shadow:inset 0 -3px #afbbc9;cursor:default}
+#indoor50 .locked58 .shopAction58{background:#4b5966;border-color:transparent;opacity:1}

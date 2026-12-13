@@ -1,0 +1,10 @@
+*
+!server.py
+!arena.py
+!*.js
+!*.css
+!index.html
+!manifest.webmanifest
+!icon*.png
+!icon.svg
+!version.json

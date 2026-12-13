@@ -1,5 +1,6 @@
 """Actividades de sala. Llamar siempre bajo room_lock."""
 import json
+import os
 import secrets
 import subprocess
 import sqlite3
@@ -17,7 +18,7 @@ def engine(**payload):
 
 
 DATA = engine(catalog=True)
-DB = Path(__file__).with_name('receipts.sqlite3')
+DB = Path(os.environ.get('POKEVOLVE_DATA', Path(__file__).resolve().parent)) / 'receipts.sqlite3'
 games = {}
 sizes = {'trade': 2, 'duel': 2, 'pair': 4, 'wild1': 2, 'wild2': 2}
 

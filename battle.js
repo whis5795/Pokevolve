@@ -249,7 +249,7 @@ function roomTurn({lineup,state,orders,seed},v8){
   G.roles=lineup.map(({seat,side,key})=>({seat,side,key}))
   for(const [i,team] of tm.entries())for(const m of team)m.n=G.roles[i].key+' · '+m.n
  }else{
-  G=v8.deserialize(Buffer.from(state,'base64'))
+  G=v8?v8.deserialize(Buffer.from(state,'base64')):state
   for(const party of G.tm)for(const m of party)if(m.lm?.n===STRUG.n)m.lm=STRUG
   const pick=list=>list[Math.floor(rnd()*list.length)]
   G.acts=G.roles.map((role,i)=>{
@@ -273,6 +273,6 @@ function roomTurn({lineup,state,orders,seed},v8){
   return {...role,id:m.i,lv:m.lv,shiny:m.shiny,hp:m.hp,max:m.mhp,status:STN[m.st]||'',
    moves,usable,reserves,required:!!G.need[i],active:G.ph==='rep'?!!G.need[i]:m.hp>0}
  })
- return {team,weather:G.w?.t||'',win:G.win,state:v8.serialize(G).toString('base64'),
+ return {team,weather:G.w?.t||'',win:G.win,state:v8?v8.serialize(G).toString('base64'):G,
   log:events.filter(e=>e.x).map(e=>e.x),effects:events.filter(e=>e.k==='anim')}
 }
