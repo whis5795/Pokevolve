@@ -1,4 +1,4 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V61
+POKÉMON EVOLVED · VALLE DE ALBA · V63
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
@@ -12,6 +12,13 @@ Toca el minimapa para ampliar la zona. También puedes consultar el mapa de la p
 La extensión de los biomas se multiplicó por cinco en cada eje. El pueblo conserva su tamaño. El nombre de cada zona aparece al entrar.
 El valle mide 40.960 por 40.960 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
 Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida que te alejas de la villa, aparecen rivales más fuertes, hasta el nivel 100. Una cordillera rodea el océano y marca los límites del mapa. Acércate a un Pokémon que pasee fuera de la villa y usa la mano para iniciar un encuentro. Cada 100 EXP subes de nivel.
+
+PESCA
+Desde el nivel 3 puedes comprar una Caña de pesca por 1.200 monedas. Llévala en la mochila y pulsa Pescar en la orilla o mientras usas Surf. Cuando pique un pez, mantén pulsado el botón o la barra espaciadora para subir la franja y suelta para bajarla. Sigue al pez hasta llenar el medidor. Ganas experiencia y empieza un combate acuático. La caña se reutiliza y la pesca es individual incluso en las salas.
+
+BANCO ALBA
+Busca el puesto de la moneda dorada tres casillas al oeste y tres al sur del cartel de cada pueblo. Acércate por delante y pulsa Interactuar. Elige Depositar o Retirar, selecciona dinero u objetos y confirma la cantidad. Máx. mueve todo lo que cabe.
+Las cinco sucursales comparten una cuenta por partida. Sin comisiones. Los depósitos se conservan tras un noqueo y se incluyen al exportar. Solo puedes gastar o usar lo que llevas encima. Caben 999 unidades de cada objeto en el banco y otras 999 en la mochila. Los huevos depositados conservan su progreso y vuelven a incubarse al retirarlos.
 
 RELOJ DE VILLA ALBA
 El cartel de la plaza indica el día. Mañana, Día, Tarde y Noche duran 15 minutos cada una. Solo cuenta el tiempo en el valle con la pestaña visible. Los menús, interiores, combates, la pausa y el tiempo fuera de la partida no avanzan el reloj.
@@ -33,7 +40,7 @@ En el 0,5 % de los hallazgos encontrarás un huevo silvestre. Puedes venderlo po
 Al talar, comprar, vender, encontrar objetos, abrir huevos, capturar o vencer en la aventura ganas EXP de entrenador. El juego recuerda las últimas diez acciones premiadas. Alternarlas aumenta la recompensa hasta un 50 % sobre su valor base. Repetirlas reduce la EXP. El premio de cada acción va de 1 a 60 EXP y una compra o venta de varias unidades cuenta una vez. La dificultad de los combates se calcula a partir del nivel y la peligrosidad de los rivales.
 Cada 100 EXP subes un nivel. La tienda comienza con 35 artículos y añade dos por nivel hasta completar los 133 en el nivel 50. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
 En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer en unos diez minutos.
-Con Surf en el equipo puedes cruzar lagos y mar al caminar hacia el agua. Si el equipo pierde Surf en el agua, vuelves a la última orilla o a la plaza.
+Si cualquier miembro del equipo conoce Surf, al caminar hacia un estanque, lago o mar navegas automáticamente. Si el equipo pierde Surf en el agua, vuelves a la última orilla o a la plaza.
 En la tienda elige Comprar o Vender, filtra por categoría y toca el botón del artículo. La categoría MT muestra las máquinas disponibles y el nivel necesario para las demás. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
 
 MÚSICA Y AMBIENTE
@@ -58,12 +65,16 @@ En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interact
 
 MULTIJUGADOR
 Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
-Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. Los encuentros normales siguen siendo individuales. En Firebase otro jugador toma el relevo si se desconecta el anfitrión. Se conserva el código de sala y se interrumpen las actividades en curso. Solo se aplican transferencias con ambas confirmaciones. Los demás jugadores ven tu nombre y el dibujo activo del personaje. Abrir index.html directamente permite jugar en solitario.
+Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Si un compañero queda fuera del minimapa, un punto de su color en el borde indica su dirección. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. En las salas Firebase se comparten los árboles cortados, las rutas de los Pokémon y las persecuciones. Solo un jugador puede obtener la madera de un árbol o iniciar un encuentro con el mismo Pokémon a la vez. Los árboles vuelven a crecer a los diez minutos si la casilla está libre. El progreso de los guardianes y los cofres es personal. En Firebase otro jugador toma el relevo si se desconecta el anfitrión. Se conserva el código de sala y se interrumpen las actividades en curso. Solo se aplican transferencias con ambas confirmaciones. Los demás jugadores ven tu nombre y el dibujo activo del personaje. Abrir index.html directamente permite jugar en solitario.
+
+AMIGOS
+En Multijugador abre Amigos. Cuando compartáis sala, pulsa Agregar junto al nombre. La otra persona puede aceptar o cancelar la solicitud. Cada navegador conserva su propia lista vinculada a la identidad anónima de Firebase. Si borras los datos del navegador o cambias de dispositivo, la lista no se transfiere. Quitar elimina el contacto de tu lista. Invitar selecciona a un amigo de tu sala para elegir una actividad.
+Durante la exploración, las invitaciones aparecen sobre el mapa. Aceptar abre la selección de equipo u oferta. Los combates muestran el escenario del bioma, los PS, el clima y el registro de turnos.
 
 ACTIVIDADES ENTRE AMIGOS
 Abre Multijugador dentro de la sala y elige una actividad y los números de jugador. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir o perder la conexión cancela una actividad sin terminar.
 
-Intercambiar o regalar. Cada participante ofrece monedas, un tipo de objeto con su cantidad y hasta un Pokémon del equipo con su objeto equipado. Puedes combinar las tres cosas. Para recibir un regalo presenta una oferta vacía. Revisa las dos ofertas antes de confirmar. Ambos deben confirmar y conservar espacio en la mochila y al menos un Pokémon consciente en un equipo de hasta seis.
+Intercambiar o regalar. Cada participante ofrece monedas, un tipo de objeto con su cantidad y hasta un Pokémon del equipo con su objeto equipado. Puedes combinar las tres cosas. Para recibir un regalo pulsa Solo recibir. Puedes buscar en la mochila y tocar de nuevo una selección para quitarla. Revisa las dos ofertas antes de confirmar. Ambos deben confirmar y conservar espacio en la mochila y al menos un Pokémon consciente en un equipo de hasta seis.
 Usa una sola pestaña por partida. Las partidas se guardan en el navegador y pueden modificarse, así que juega con amigos de confianza. Firebase conserva las confirmaciones. Si se corta la conexión al confirmar, vuelve a abrir la misma partida en el mismo navegador para recuperar el resultado.
 
 Combates amistosos. Cada persona elige un Pokémon consciente y comienza con PS y PP completos. Se puede jugar un duelo, elegir un aliado y dos rivales, o cooperar contra uno o dos salvajes del bioma del anfitrión. Si hay uno cerca se usará como primer rival. S1 y S2 son los salvajes.

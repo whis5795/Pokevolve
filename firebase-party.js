@@ -63,7 +63,8 @@ const FirebaseParty=(()=>{
    await db.update(room(),cleanup).catch(()=>{})
    throw e
   }
-  const tokens={},users={}
+  const tokens={},users={},positions={},world=data.world
+  const cleanupClock=world?db.onValue(db.ref(database,'.info/serverTimeOffset'),v=>world.clock(v.val()||0)):null
   const s={id,code,token,last:pos,peers:[],view:{},stops:[]}
   const fail=()=>{if(!s.closed)s.error=Error('Se perdió la conexión con la sala.')}
   const watch=(r,fn)=>s.stops.push(db.onValue(r,snap=>fn(snap.val()),fail))
@@ -71,7 +72,7 @@ const FirebaseParty=(()=>{
    s.closed=true
    s.stops.forEach(stop=>stop())
    if(s.ack)s.ack()
-   listenInbox?.()
+   listenInbox?.();cleanupClock?.();clearInterval(s.simulation)
    await db.update(room(),cleanup)
    await disconnect.cancel()
   }
@@ -86,15 +87,19 @@ const FirebaseParty=(()=>{
     while(dirty&&!s.closed){
      dirty=false
      await arena.maintain()
+     world?.tick(positions)
      for(const [seat,entry] of Object.entries(inbox)){
       const c=parse(entry.msg)
       if(c?.owner!==uid||!users[seat]||tokens[seat]!==c?.token||entry.uid!==users[seat]||!c?.nonce||acks[seat]?.nonce===c.nonce)continue
       const ack=acks[seat]={nonce:c.nonce,warning:''}
-      try{await arena.command(+seat,c)}catch(e){ack.warning=e.message}
+      try{
+       if(c.op==='claim'&&world){world.claim(+seat,c,positions[seat]);ack.granted=true}
+       else await arena.command(+seat,c)
+      }catch(e){ack.warning=e.message}
      }
      const updates={}
      for(const [seat,user] of Object.entries(users)){
-      const msg=JSON.stringify({...acks[seat],owner:uid,token:tokens[seat],game:arena.view(+seat)})
+      const msg=JSON.stringify({...acks[seat],owner:uid,token:tokens[seat],world:world?.state,game:arena.view(+seat)})
       if(sent[user]!==msg)updates[user]=sent[user]=msg
      }
      if(Object.keys(updates).length&&!s.closed)await db.update(room('views'),updates)
@@ -130,6 +135,7 @@ const FirebaseParty=(()=>{
    if(s.host&&!host){
     host=true
     arena=firebaseArena(users,deals)
+    if(world)s.simulation=setInterval(pump,125)
     listenInbox=db.onValue(room('inbox'),snap=>{inbox=snap.val()||{};pump()},fail)
     pump()
    }
@@ -141,10 +147,12 @@ const FirebaseParty=(()=>{
    s.peers=[]
    for(let seat=1;seat<=6;seat++){
     const p=players[seat]
-    if(!p){delete users[seat];delete tracks[seat];delete acks[seat];continue}
+    if(!p){delete positions[seat];delete users[seat];delete tracks[seat];delete acks[seat];continue}
     tokens[seat]=p.token
     users[seat]=p.uid
     const point=parse(p.pos)
+    if(Number.isFinite(point?.x)&&Number.isFinite(point.y)&&Math.abs(point.x)<=20481&&Math.abs(point.y)<=20481)positions[seat]=point
+    else delete positions[seat]
     if(seat!==id&&Number.isFinite(point?.x)&&Number.isFinite(point.y)&&Math.abs(point.x)<=20481&&Math.abs(point.y)<=20481)
     {
      const prev=tracks[seat],now=performance.now()
@@ -158,7 +166,7 @@ const FirebaseParty=(()=>{
       if(samples.length>12)samples.shift()
      }
      tracks[seat]={samples,token:p.token}
-     s.peers.push({...point,id:seat,look:point.look||{},sprite:p.sprite,samples})
+     s.peers.push({...point,account:p.uid,id:seat,look:point.look||{},sprite:p.sprite,samples})
     }
    }
    elect()
@@ -168,11 +176,12 @@ const FirebaseParty=(()=>{
   watch(room('views/'+uid),v=>{
    const next=parse(v)
    if(next?.token!==token||next.owner!==owner)return
+   if(!host)world?.receive(next.world)
    s.view=next
    if(s.ack&&s.view.nonce===s.nonce)s.ack()
   })
   s.send=async cmd=>{
-   if(!owner)return
+   if(!owner){s.nonce=null;return}
    if(cmd.op==='confirm')await deals.confirm(cmd.key)
    const nonce=s.nonce=random(),ack=new Promise(resolve=>s.ack=resolve)
    await db.set(room('inbox/'+id),{uid,msg:JSON.stringify({...cmd,nonce,token,owner})})
@@ -216,12 +225,12 @@ const FirebaseParty=(()=>{
    s.publishSprite(data.sprite||'')
    s.profile={look:data.look,name:data.name}
    s.receive=data.receive
-   if(!data.receive)move(s.token,data.position)
+   move(s.token,data.position)
    s.pump()
    if(data.cmd?.op)await timeout(s.send(data.cmd))
    if(s.error)throw s.error
    const changed=s.changed;s.changed=false
-   return {host:s.host,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
+   return {account:service.uid,granted:!changed&&!!s.nonce&&!!data.cmd?.op&&s.view.nonce===s.nonce&&s.view.granted===true,host:s.host,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
   }catch(e){
    if(e.code==='auth/operation-not-allowed'||e.code==='auth/configuration-not-found')throw Error('Activa el acceso anónimo en Firebase Authentication.')
    if(/permission/i.test(e.message))throw Error('Firebase denegó el acceso. Revisa las reglas de Realtime Database.')

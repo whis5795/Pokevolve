@@ -1,6 +1,6 @@
 // El anfitrión coordina las actividades. Cada cliente confirma su propia oferta en Firebase.
 function firebaseArena(users, deals){
- const games=new Map(),modes={duel:2,pair:4,wild1:2,wild2:2,trade:2}
+ const games=new Map(),modes={friend:2,duel:2,pair:4,wild1:2,wild2:2,trade:2}
  function check(ok,msg='Acción inválida.'){if(!ok)throw Error(msg)}
  function number(n,max,min=0){check(Number.isInteger(n)&&n>=min&&n<=max);return n}
  function monster(m){
@@ -73,6 +73,11 @@ function firebaseArena(users, deals){
   if(c.op==='dismiss'&&g.phase==='end'){games.delete(id);return}
   if(c.op==='cancel'&&g.phase!=='end')return stop(g,'J'+id+' canceló la actividad.')
   if(c.op==='ready'&&g.phase==='invite'){
+   if(g.mode==='friend'){
+    check(id===g.ids[1])
+    g.accepted=true
+    return finish(g,'¡Ahora sois amigos!')
+   }
    check(!g.picks[id])
    const trade=g.mode==='trade'
    g.picks[id]=trade?offer(c.pick):fighter(c.pick,id,+(g.ids.indexOf(id)>=(g.mode==='duel'?1:2)))
@@ -118,7 +123,7 @@ function firebaseArena(users, deals){
   const g=games.get(id)
   if(!g)return null
   const v={picked:Object.keys(g.picks).map(Number),confirmed:Object.keys(g.ready).map(Number),ordered:Object.keys(g.orders||{})}
-  for(const key of ['ids','mode','phase','uid','turn','log','effects','weather','result','wild'])v[key]=g[key]
+  for(const key of ['ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted'])v[key]=g[key]
   if(g.team)v.team=g.team.map(f=>{
    if(f.seat===id)return f
    const {moves,usable,reserves,...publicInfo}=f

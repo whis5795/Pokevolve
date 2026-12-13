@@ -3,7 +3,7 @@ const interior=(()=>{
  const root=$('indoor50'),view=$('roomArt50'),desk=$('services50'),dialog=$('order50')
  const c=view.getContext('2d'),round=Math.round,sin=Math.sin,clip=x=>Math.min(1,Math.max(0,x))
  const base=document.createElement('canvas');base.width=view.width;base.height=view.height
- let g,clinic,entered,raf,leaving,action,started,mode,selected,amount,category,noticeTimer,previous
+ let g,clinic,banking,entered,raf,leaving,action,started,mode,selected,amount,category,noticeTimer,previous
  const ink='#283949',white='#fffae3',mint='#68dfcd',gold='#ffcd60',wood='#9c5b42',red='#e05559'
  function rect(x,y,w,h,t){g.fillStyle=t;g.fillRect(round(x),round(y),w,h)}
  function box(x,y,w,h,bg,border=ink){
@@ -75,7 +75,7 @@ const interior=(()=>{
  }
  function backdrop(){
   g=base.getContext('2d')
-  const edge=clinic?'#ab4556':'#206169',accent=clinic?'#ff7867':'#3eb4a7'
+  const edge=banking?'#293d59':clinic?'#ab4556':'#206169',accent=banking?'#ca9042':clinic?'#ff7867':'#3eb4a7'
   rect(0,0,256,178,ink)
   rect(5,5,246,65,clinic?'#ffdfb4':'#ffe1a5')
   for(let i=6;i<251;i+=10){rect(i,6,1,62,'#bd744522');rect(i+1,6,1,62,'#ffffff45')}
@@ -110,6 +110,23 @@ const interior=(()=>{
    seats(15,131);seats(201,131);plant(20,98,26);plant(234,96,27)
    box(190,76,27,37,'#fff8dc');box(193,79,21,17,'#65b0c4');rect(196,81,14,3,white)
    for(let i=0;i<3;i++)rect(194+i*7,101,4,5,accent)
+  }else if(banking){
+   for(const x of [15,72,151,200]){
+    const y=x===15||x===200?73:17
+    for(let j=0;j<(y===73?6:3);j++)for(let i=0;i<2;i++){
+     const u=x+18*i,v=y+13*j
+     box(u,v,18,13,'#546780');rect(u+2,v+1,14,1,'#99b5bf')
+     rect(u+4,v+4,10,5,ink);rect(u+5,v+5,8,1,gold);rect(u+8,v+6,2,2,gold)
+    }
+   }
+   for(const [radius,color] of [[23,ink],[21,gold],[19,'#6b8291'],[16,ink],[14,'#425b70']])ellipse(128,36,radius,radius,color)
+   for(let i=0;i<8;i++){
+    const x=128+round(Math.cos(i*Math.PI/4)*18),y=36+round(sin(i*Math.PI/4)*18)
+    ellipse(x,y,1,1,white)
+   }
+   rect(117,35,23,3,gold);rect(127,25,3,23,gold)
+   ellipse(128,36,6,6,gold);ellipse(128,36,4,4,wood);rect(127,33,2,7,white)
+   plant(63,118,26);plant(192,118,26)
   }else{
    shelf(72,18,2);shelf(140,18,2)
    for(let i=0;i<11;i++){
@@ -135,7 +152,11 @@ const interior=(()=>{
    for(let i=0;i<6;i++)ellipse(152+i%3*11,68+8*Math.floor(i/3),4,3,'#152b34')
   }else{
    box(150,69,25,12,'#f5ca77');rect(152,72,21,6,'#643f42')
-   for(let j=0;j<3;j++)ball(155+8*j,73)
+   if(banking){
+    for(let j=0;j<3;j++)for(let n=0;n<=j;n++){
+     rect(153+7*j,74-n*3,6,3,gold);rect(153+7*j,74-n*3,6,1,white)
+    }
+   }else for(let j=0;j<3;j++)ball(155+8*j,73)
   }
   for(const x of [62,194]){
    const grad=g.createRadialGradient(x,35,0,x,35,30)
@@ -197,16 +218,17 @@ const interior=(()=>{
  }
  function enter(kind){
   ensureStory();persistAdventure();M=null
-  root.dataset.kind=kind;clinic=kind==='center'
+  root.dataset.kind=kind;clinic=kind==='center';banking=kind==='bank'
   root.classList.toggle('quiet50',!!reducedFX())
   root.classList.remove('depart50')
   action='';leaving=0;entered=performance.now()
-  $('place50').textContent=clinic?'Centro Pokémon':'Tienda Alba'
-  view.setAttribute('aria-label',clinic?'Sala de curación de Villa Alba':'Mostrador de la tienda de Villa Alba')
+  root.querySelector('header small').textContent=banking?'CUENTA PERSONAL':'VILLA ALBA'
+  $('place50').textContent=banking?'Banco Alba':clinic?'Centro Pokémon':'Tienda Alba'
+  view.setAttribute('aria-label',banking?'Cámara acorazada del Banco Alba':clinic?'Sala de curación de Villa Alba':'Mostrador de la tienda de Villa Alba')
   $('notice50').hidden=true;$('out50').disabled=false
   mode='buy';category='all';closeOrder(false)
   show('indoor50');backdrop()
-  if(clinic)patients();else store()
+  if(banking)bankDesk();else if(clinic)patients();else store()
   cancelAnimationFrame(raf);draw(entered);albaSound.cue('door')
  }
  function exit(){
@@ -274,7 +296,7 @@ const interior=(()=>{
  const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT',material:'Materiales'}
  function stock(){
   const end=Math.min(unlocks.length,2*(playerRank()-1))
-  return [...unlocks.slice(0,end).reverse(),...basic]
+  return [...(playerRank()>=3?['rod']:[]),...unlocks.slice(0,end).reverse(),...basic]
  }
  function price(k){return mode==='buy'?STORY_ITEMS[k].price:sellUnit(k)}
  function maxUnits(k){
@@ -322,6 +344,8 @@ const interior=(()=>{
   if(sort==='low'||sort==='high')results.sort((a,b)=>(price(a)-price(b))*(sort==='low'?1:-1))
   const rank=playerRank(),next=unlocks.slice(2*(rank-1),2*rank)
   const fresh=new Set(buy&&rank>1?unlocks.slice(2*(rank-2),2*(rank-1)):[])
+  if(rank===2)next.push('rod')
+  if(rank===3)fresh.add('rod')
   $('countItems55').textContent=buy&&!query&&category==='all'?
    (next.length?'En nivel '+(rank+1)+'  ·  '+next.map(k=>STORY_ITEMS[k].n).join(' y '):'Catálogo completo'):
    results.length+(results.length===1?' artículo':' artículos')
@@ -343,7 +367,14 @@ const interior=(()=>{
    b.innerHTML=itemIconArt(k)+'<span class="tag55">'+tag+'</span><b>'+packEsc(label(k))+'</b><span class="price55"><strong>'+coins(price(k))+'</strong><span title="En mochila">×'+owned+'</span></span>'
    b.append(button)
    if(level)b.classList.add('locked58')
-   else b.onclick=e=>{if(!button.contains(e.target))button.click()}
+   // A tap that opened the shop must not activate a button under the finger.
+   let pressed=false
+   button.addEventListener('pointerdown',()=>{pressed=true})
+   button.addEventListener('pointercancel',()=>{pressed=false})
+   button.addEventListener('click',e=>{
+    if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}
+    pressed=false
+   },true)
    if(fresh.has(k))b.classList.add('fresh55')
    if(!maxUnits(k))b.classList.add('costly50')
    shelf.append(b)
@@ -357,6 +388,126 @@ const interior=(()=>{
   desk.inert=false;root.querySelector('header').inert=false
   if(focus&&previous?.isConnected)previous.focus({preventScroll:true})
  }
+ function showCounter(){
+  $('notice50').hidden=true;dialog.hidden=false;desk.inert=true;root.querySelector('header').inert=true
+  $('close50').onclick=()=>closeOrder();$('close50').focus({preventScroll:true})
+  motion(dialog.firstElementChild,[{opacity:.3,transform:'translateY(14px) scale(.97)'},{opacity:1,transform:'none'}])
+ }
+ function bankDesk(){
+  const bank=advSave.bank
+  let deposit=true
+  desk.innerHTML=`<div class="balance62">
+    <div><small>En el banco</small><strong id="saved62"></strong></div>
+    <div><small>En el bolsillo</small><strong id="cash62"></strong></div>
+   </div>
+   <div class="modes50"><button id="in62">Depositar</button><button id="out62">Retirar</button></div>
+   <div class="tools55"><input id="find55" type="search" placeholder="Buscar objeto" aria-label="Buscar objeto"><select id="category55" aria-label="Categoría"></select></div>
+   <div class="list50" id="vault62" aria-label="Dinero y objetos"></div>
+   <small class="safe62">Tus depósitos se conservan si te noquean.</small>`
+  const status=desk.querySelector('.safe62'),tip=status.textContent
+  status.setAttribute('role','status')
+  const list=$('vault62'),search=$('find55'),category=$('category55')
+  category.replaceChildren(...Object.entries(types).map(([id,label])=>new Option(label,id)))
+  const verb=()=>deposit?'Depositar':'Retirar'
+  const balances=k=>k?[advSave.bag[k]||0,bank.items[k]||0]:[advSave.money,bank.money]
+  const limit=k=>{
+   const [pocket,saved]=balances(k),capacity=k?999:Number.MAX_SAFE_INTEGER
+   return Math.min(deposit?pocket:saved,capacity-(deposit?saved:pocket))
+  }
+  const icon=k=>k?itemIconArt(k):'<span class="coin62" aria-hidden="true">₽</span>'
+  const label=k=>k?STORY_ITEMS[k].n:'Dinero'
+  function render(restore=false){
+   const y=restore?list.scrollTop:0
+   $('saved62').textContent=coins(bank.money);$('cash62').textContent=coins(advSave.money)
+   $('in62').setAttribute('aria-pressed',String(deposit))
+   $('out62').setAttribute('aria-pressed',String(!deposit))
+   const query=normalize(search.value.trim())
+   const keys=Object.keys(STORY_ITEMS).filter(k=>balances(k)[deposit?0:1]>0&&
+    (category.value==='all'||packType(k)===category.value)&&normalize(label(k)).includes(query))
+   const rows=document.createDocumentFragment()
+   function row(k){
+    const [pocket,saved]=balances(k)
+    const card=actNode('article','asset62')
+    card.innerHTML=icon(k)+'<div><b>'+packEsc(label(k))+'</b><small>'+(k?'Mochila '+pocket+' · Banco '+saved:coins(deposit?pocket:saved)+' disponibles')+'</small></div>'
+    const btn=actButton(verb(),()=>choose(k,btn))
+    btn.dataset.asset=k;btn.disabled=limit(k)<1
+    if(btn.disabled&&k)btn.textContent=deposit?'Banco lleno':'Sin espacio'
+    btn.setAttribute('aria-label',btn.textContent+' · '+label(k))
+    card.append(btn);rows.append(card)
+   }
+   row('')
+   keys.forEach(row)
+   if(!keys.length)rows.append(actNode('p','empty50',query||category.value!=='all'?'Sin coincidencias.':deposit?'No llevas objetos.':'Aún no hay objetos depositados.'))
+   list.replaceChildren(rows);list.scrollTop=y
+  }
+  function choose(k,btn){
+   const max=limit(k)
+   if(leaving||max<1||!dialog.hidden)return
+   previous=btn
+   dialog.innerHTML=`<section>
+    <div class="summary50">${icon(k)}<div><h2 id="orderName50">${verb()} · ${packEsc(label(k))}</h2>
+    <small>Disponible · ${k?max:coins(max)}</small></div></div>
+    ${k==='wildEgg'?'<p>La incubación se pausa en el banco y se reanuda al retirar el huevo.</p>':''}
+    <div class="units50"><button id="less50" aria-label="Restar">−</button><input id="count50" type="number" inputmode="numeric" aria-label="Cantidad" min="1" max="${max}" value="1"><button id="more50" aria-label="Sumar">+</button><button id="max50">Máx.</button></div>
+    <div id="total50" class="bill50" aria-live="polite"></div>
+    <div class="actions50"><button id="close50">Cancelar</button><button class="main50" id="trade50">${verb()}</button></div>
+   </section>`
+   showCounter()
+   const input=$('count50'),confirm=$('trade50')
+   function update(n){
+    if(n!==undefined)input.value=Math.max(1,Math.min(max,n))
+    const v=input.valueAsNumber
+    confirm.disabled=!Number.isSafeInteger(v)||v<1||v>max
+    $('less50').disabled=v<=1
+    $('more50').disabled=$('max50').disabled=v>=max
+    const [pocket,saved]=balances(k),delta=deposit?v:-v,fmt=k?String:coins
+    $('total50').textContent=confirm.disabled?'Elige una cantidad entre 1 y '+max:
+     (k?'Mochila ':'Bolsillo ')+fmt(pocket-delta)+' · Banco '+fmt(saved+delta)
+   }
+   input.oninput=()=>update()
+   input.onfocus=()=>input.select()
+   $('less50').onclick=()=>update((Number(input.value)||1)-1)
+   $('more50').onclick=()=>update((Number(input.value)||0)+1)
+   $('max50').onclick=()=>update(max)
+   update()
+   confirm.onclick=()=>{
+    const n=input.valueAsNumber
+    if(dialog.hidden||leaving||!Number.isSafeInteger(n)||n<1||n>limit(k))return
+    const delta=deposit?n:-n
+    const [pocket,saved]=balances(k)
+    const rollback={bag:advSave.bag,money:advSave.money,eggDue:advSave.eggDue.slice()}
+    const old={...bank}
+    if(k){
+     advSave.bag={...advSave.bag,[k]:pocket-delta}
+     bank.items={...bank.items,[k]:saved+delta}
+     if(k==='wildEgg'){
+      const due=advSave.eggDue,now=advSave.worldMs
+      if(deposit)bank.eggs=bank.eggs.concat(due.splice(-n).map(t=>Math.max(0,t-now))).sort((a,b)=>a-b)
+      else{
+       advSave.eggDue=due.concat(bank.eggs.slice(0,n).map(t=>t+now)).sort((a,b)=>a-b)
+       bank.eggs=bank.eggs.slice(n)
+      }
+     }
+    }else{advSave.money=pocket-delta;bank.money=saved+delta}
+    if(!persistAdventure()){
+     Object.assign(advSave,rollback);Object.assign(bank,old)
+     $('total50').textContent='No se pudo guardar. Operación cancelada.'
+     return
+    }
+    closeOrder(false);render(true);refreshQuickItems()
+    const next=[...list.querySelectorAll('button')].find(b=>b.dataset.asset===k&&!b.disabled)||search
+    next.focus({preventScroll:true})
+    albaSound.cue(deposit?'sale':'purchase')
+    status.textContent=(deposit?'Depósito':'Retiro')+' · '+(k?label(k)+' ×'+n:coins(n))
+    clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>status.textContent=tip,2400)
+    motion($('saved62'),[{color:white,transform:'translateY(-4px)'},{transform:'none'}])
+   }
+  }
+  function switchMode(value){deposit=value;search.value='';category.value='all';render()}
+  $('in62').onclick=()=>switchMode(true);$('out62').onclick=()=>switchMode(false)
+  search.oninput=category.onchange=()=>render()
+  render()
+ }
  function order(k,b){
   if(leaving)return
   previous=b;selected=k;amount=1
@@ -364,9 +515,7 @@ const interior=(()=>{
   dialog.innerHTML='<section><div class="summary50">'+itemIconArt(k)+'<div><h2 id="orderName50">'+packEsc(item.n)+'</h2><small>'+coins(price(k))+' por unidad · Tienes '+(advSave.bag[k]||0)+'</small></div></div><p>'+packEsc(item.desc||ITEM_META[k]?.hint||'')+'</p>'+
    (max?'<div class="units50"><button aria-label="Restar" id="less50">−</button><input id="count50" type="number" inputmode="numeric" aria-label="Cantidad" min="1" max="'+max+'" value="1"><button id="more50" aria-label="Sumar">+</button><button id="max50">Máx.</button></div><div class="bill50" id="total50" aria-live="polite"></div>':'<p class="short50">'+(advSave.bag[k]>=999?'No hay espacio para más.':'Dinero insuficiente.')+'</p>')+
    '<div class="actions50"><button id="close50">Cancelar</button>'+(max?'<button class="main50" id="trade50">'+(buy?'Comprar':'Vender')+'</button>':'')+'</div></section>'
-  $('notice50').hidden=true;dialog.hidden=false;desk.inert=true;root.querySelector('header').inert=true
-  $('close50').onclick=()=>closeOrder();$('close50').focus({preventScroll:true})
-  motion(dialog.firstElementChild,[{opacity:.3,transform:'translateY(14px) scale(.97)'},{opacity:1,transform:'none'}])
+  showCounter()
   if(!max)return
   function count(n){
    amount=Math.max(1,Math.min(max,Math.floor(+n||1)))

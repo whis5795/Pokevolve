@@ -58,7 +58,7 @@ const valley=(()=>{
  }
  function afloat(x,y){
   const a=round(x),b=round(y),i=biome(a,b)
-  return (i===13||i===14)&&wet(a,b,i)
+  return central(a,b)?pool(a,b):wet(a,b,i)
  }
  function climate(x,y){
   const d=dist(x,y)
@@ -85,10 +85,10 @@ const valley=(()=>{
   ['#aaa977','#9b9f68','#d3c489'],['#e7ac62','#dd9b54','#f6cc7d'],['#887e9a','#776f8c','#ab9eb5'],['#daeef1','#c1dfe8','#f7ffff'],
   ['#b1d76d','#9ccc64','#ede17d'],['#a4c860','#9fbd52','#f4dc69'],['#ae8366','#99684e','#e7bd91'],
   ['#67b0a1','#56a389','#b7d77b'],['#296ca3','#246595','#59a4cd']]
- const sites=[{x:0,y:0,name:'Mapa del valle',kind:'board'},{x:-6,y:-4,name:'Centro Pokémon',kind:'center'},{x:6,y:-4,name:'Tienda',kind:'shop'}]
+ const services=[{x:0,y:0,name:'Mapa del valle',kind:'board'},{x:-6,y:-4,name:'Centro Pokémon',kind:'center'},{x:6,y:-4,name:'Tienda',kind:'shop'},{x:-3,y:3,name:'Banco Alba',kind:'bank'}]
+ const sites=services.slice()
  const village=new Map()
  function place(x,y,kind){village.set(x+100*y,kind)}
- for(const {x,y,kind} of sites)place(x,y,kind)
  for(const sign of [-1,1]){
   for(let n=-wall;n<=wall;n++){
    if(abs(n)<2)continue
@@ -97,6 +97,7 @@ const valley=(()=>{
   }
   for(const [x,y,k] of [[10,-9,'oak'],[8,-10,'pine'],[6,-10,'oak'],[4,-10,'pine'],[10,-6,'cherry'],[10,-4,'hedge'],[10,-3,'hedge'],[9,-3,'flowers'],[3,-3,'lamp'],[2,-7,'flowers'],[2,-8,'hedge'],[2,-9,'lamp'],[9,2,'lamp'],[3,3,'cherry'],[10,4,'oak'],[10,6,'hedge'],[10,7,'flowers'],[10,9,'pine'],[8,10,'cherry'],[6,10,'hedge'],[5,10,'hedge'],[4,10,'flowers'],[3,9,'lamp'],[3,6,'flowers'],[7,2,'flowers'],[6,2,'hedge'],[5,2,'flowers'],[9,-1,'flowers'],[2,6,'hedge']])place(x*sign,y,k)
  }
+ for(const {x,y,kind} of services)place(x,y,kind)
  place(-6,7,'fountain');place(-9,7,'bench');place(-4,8,'bench');place(4,8,'bench')
  place(-8,4,'flowers');place(-5,4,'flowers');place(8,4,'flowers');place(9,8,'flowers')
  // Index fixed landmarks by terrain chunk so map sampling stays independent of their count.
@@ -123,7 +124,7 @@ const valley=(()=>{
   const x=sx*840,y=sy*840
   const town={x,y,name,tree,ground,town:true,radius:12}
   towns.push(town);register(town)
-  for(const o of sites.slice(0,3))sites.push({...o,x:x+o.x,y:y+o.y})
+  for(const o of services)sites.push({...o,x:x+o.x,y:y+o.y})
   for(const tier of [0,1]){
    const n=tier?1540:360,x=sx*n,y=sy*n,id=index+4*tier
    const ruin={x,y,id,name:tier?outer:inner,radius:8}
@@ -145,6 +146,7 @@ const valley=(()=>{
    path=a<=1||b<=1||a===6&&b<=6||dist(x,y)<3.5
    if(y===-4&&a===6)object=x<0?'center':'shop'
    else if(!x&&!y)object='board'
+   else if(x===-3&&y===3)object='bank'
    else if(y===8&&a===6)object='lodge'
    else if(a===3&&[3,-3,-9,9].includes(y))object='lamp'
    else if(a===10&&y===2)object='bench'
@@ -182,7 +184,7 @@ const valley=(()=>{
  const trees=new Set(['oak','cherry','amber','pine','willow','palm','snow'])
  function field(x,y){
   const tile=naturalTile(x,y)
-  if(trees.has(tile.object)&&advSave?.timber?.[x+','+y])return {i:tile.i,object:'stump',solid:false}
+  if(trees.has(tile.object)&&(shared?.state.cuts??advSave?.timber)?.[x+','+y])return {i:tile.i,object:'stump',solid:false}
   return tile
  }
  function naturalTile(x,y){
@@ -193,13 +195,13 @@ const valley=(()=>{
   if(city){
    let object=village.get(x+y*100)
    if(path&&object==='flowers')object=null
-   const solid=(a>=4&&a<=8&&y>=-7&&y<=-4)||pool(x,y)||dist(x+6,y-7)<1.7||!!object&&object!=='flowers'
+   const solid=(a>=4&&a<=8&&y>=-7&&y<=-4)||dist(x+6,y-7)<1.7||!!object&&object!=='flowers'
    return {i,path,object,solid,water:false}
   }
   if(rim(x,y))return {i,solid:true,object:y%2===0&&(x+y/2)%3===0?'ridge':null}
   if(wet(x,y,i)){
    const shores=i===14?[false,false,false,false]:[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>!wet(x+dx,y+dy,biome(x+dx,y+dy)))
-   return {i,water:true,solid:i!==13&&i!==14,shores}
+   return {i,water:true,solid:false,shores}
   }
   if(path)return {i,path}
   const cluster=noise(x,y,8,2)
@@ -341,6 +343,23 @@ const valley=(()=>{
   if(k==='wall'||k==='tower')return masonry(k==='tower',s)
   shadow(1,1,7,3)
   switch(k){
+   case 'bank':
+    shadow(0,1,16,4)
+    r(-13,-26,27,28,ink);r(-12,-25,25,25,'#285066')
+    for(let i=0;i<9;i++){
+     const w=2+2*i
+     r(-w,-36+i,2*w+1,2,ink);r(2-w,-35+i,2*w-3,1,'#44867f')
+    }
+    r(-16,-27,33,3,ink);r(-15,-27,31,2,gold)
+    for(const x of [-11,8]){
+     r(x,-23,4,20,'#cc9053');r(x,-23,2,20,light)
+     r(x-1,-23,6,2,gold);r(x-1,-5,6,2,gold)
+    }
+    r(-6,-18,13,18,ink);r(-5,-16,11,8,'#4ec9b2');r(-3,-14,6,1,light)
+    r(-4,-6,9,2,gold);r(-14,-2,29,3,'#aa7752');r(-14,-2,29,1,light)
+    oval(0,-26,7,7,ink);oval(0,-26,6,6,gold);oval(0,-26,4,4,'#bb762f')
+    r(-1,-29,2,7,light);r(-3,-27,6,2,light)
+    break
    case 'lodge':
     shadow(0,1,36,6)
     r(-31,-33,62,36,ink);r(-29,-31,58,32,'#eeb16f')
@@ -635,13 +654,162 @@ const valley=(()=>{
   }
   return kind===(water?2:1)
  }
+ // Normal wildlife follows a reversible, seeded trail on the Firebase clock.
+ // Only claims and active chases need to travel through the room.
+ let shared=null,claimPending=false,encounterKey=''
+ const spawnKey=o=>o.ax+','+o.ay
+ function patrol(o,time){
+  if(!o.trail){
+   const path=[{x:o.ax,y:o.ay}]
+   let x=o.ax,y=o.ay
+   for(let i=0;i<6;i++){
+    const start=floor(hash(o.ax,o.ay,300+i)*4)
+    for(let j=0;j<4;j++){
+     const [dx,dy]=steps[(start+j)%4],a=x+dx,b=y+dy
+     if(dist(a-o.ax,b-o.ay)>3.5||central(a,b)||landmark(a,b))continue
+     const t=naturalTile(a,b)
+     if(!!t.water!==o.water||!o.water&&t.solid)continue
+     x=a;y=b;path.push({x,y});break
+    }
+   }
+   o.trail=path.concat(path.slice(1,-1).reverse())
+  }
+  const path=o.trail,t=(time/1480+hash(o.ax,o.ay,333)*12)%path.length,i=floor(t)
+  const a=path[i],b=path[(i+1)%path.length],f=Math.min(1,(t-i)*2.3)
+  o.x=a.x+(b.x-a.x)*f;o.y=a.y+(b.y-a.y)*f
+  o.walking=f<1&&a!==b;o.dir=b.x<a.x?-1:1
+  o.hunting=false;o.alert=0
+ }
+ function invalidateRoom(){
+  chunks.clear();passages.clear();travelers.clear();radarX=Infinity
+  localWild=[];near=null;setPursuit(false)
+ }
+ function makeWorld(creating){
+  const state={cuts:{},hidden:{},hunts:{}},cache=new Map()
+  let last=0,offset=0,ready=creating
+  const now=()=>Date.now()+offset
+  const validKey=k=>/^-?\d{1,5},-?\d{1,5}$/.test(k)&&k.split(',').every(n=>+n>=-HALF&&+n<HALF)
+  let imported=0
+  if(creating)for(const [key,t] of Object.entries(advSave.timber)){
+   if(imported>=900)break
+   if(Number.isFinite(t)&&t>Date.now()&&validKey(key)){state.cuts[key]=t;imported++}
+  }
+  function receive(packet){
+   if(!packet?.cuts||!packet.hidden||!packet.hunts)return
+   if(![packet.cuts,packet.hidden,packet.hunts].every(rows=>typeof rows==='object'&&!Array.isArray(rows)&&Object.keys(rows).every(validKey)))return
+   if(!Object.values(packet.cuts).every(Number.isFinite)||!Object.values(packet.hidden).every(h=>Number.isFinite(h?.until)))return
+   if(!Object.values(packet.hunts).every(h=>h&&['x','y','toX','toY','start','seat','dir'].every(k=>Number.isFinite(h[k]))))return
+   const old=state.cuts
+   Object.assign(state,{cuts:packet.cuts,hidden:packet.hidden,hunts:packet.hunts})
+   ready=true
+   if(shared===api)for(const key of new Set([...Object.keys(old),...Object.keys(state.cuts)])){
+    if(!!old[key]!==!!state.cuts[key])refreshTree(...key.split(',').map(Number))
+   }
+  }
+  function group(bx,by){
+   const key=bx+by*SIZE
+   if(!cache.has(key)){
+    if(cache.size>300)cache.clear()
+    cache.set(key,residents(bx,by))
+   }
+   return cache.get(key)
+  }
+  function locate(x,y){
+   return group(floor(x/B),floor(y/B)).find(o=>o.ax===x&&o.ay===y)||ruins.find(p=>p.x===x&&p.y===y)?.guard
+  }
+  function claim(seat,cmd,point){
+   const {x,y}=cmd,key=x+','+y,t=now()
+   if(!point||point.away||!['tree','encounter'].includes(cmd.kind)||![x,y].every(n=>Number.isInteger(n)&&n>=-HALF&&n<HALF))throw Error('Posición inválida.')
+   const distance=(a,b)=>dist(point.x-a,point.y-b)
+   if(cmd.kind==='tree'){
+    if(distance(x,y)>2.5||inside(x,y)||!trees.has(naturalTile(x,y).object))throw Error('Acércate al árbol.')
+    if(state.cuts[key]>t)throw Error('Ya se ha cortado ese árbol.')
+    if(Object.keys(state.cuts).length>=900||JSON.stringify(state).length>30000)throw Error('Espera a que vuelvan a crecer los árboles.')
+    state.cuts[key]=t+600000;refreshTree(x,y)
+   }else{
+    const o=locate(x,y),hunt=state.hunts[key]
+    if(!o||state.hidden[key]?.until>t)throw Error('Ese Pokémon ya está en combate.')
+    if(!o.guardian&&!hunt)patrol(o,t)
+    if(distance(hunt?.x??o.x,hunt?.y??o.y)>5)throw Error('Acércate al Pokémon.')
+    if(JSON.stringify(state).length>32000)throw Error('Espera a que terminen otros encuentros.')
+    state.hidden[key]={seat,until:t+30000}
+    delete state.hunts[key]
+   }
+  }
+  function tick(players){
+   const t=now(),dt=clamp((t-last)/1000,0,.25)
+   if(dt<.11)return
+   last=t
+   const people=Object.values(players)
+   for(const [key,until] of Object.entries(state.cuts)){
+    if(until>t)continue
+    const [x,y]=key.split(',').map(Number)
+    if(people.some(p=>round(p.x)===x&&round(p.y)===y))continue
+    delete state.cuts[key];refreshTree(x,y)
+   }
+   for(const [key,h] of Object.entries(state.hidden)){
+    if(players[h.seat]?.fighting===key&&h.until<t+15000)h.until=t+30000
+    if(h.until<=t)delete state.hidden[key]
+   }
+   const candidates=new Map()
+   for(const p of people){
+    if(p.away||inTown(p.x,p.y))continue
+    for(let i=floor((p.x-10)/B);i<=floor((p.x+10)/B);i++)
+     for(let j=floor((p.y-10)/B);j<=floor((p.y+10)/B);j++)
+      for(const o of group(i,j))if(o.danger)candidates.set(spawnKey(o),o)
+   }
+   for(const key of Object.keys(state.hunts))candidates.set(key,locate(...key.split(',').map(Number)))
+   for(const [key,o] of candidates){
+    if(!o||state.hidden[key])continue
+    let hunt=state.hunts[key]
+    if(!hunt){
+     patrol(o,t)
+     const seat=Object.keys(players).find(i=>{
+      const p=players[i]
+      return !p.away&&!inTown(p.x,p.y)&&dist(o.x-p.x,o.y-p.y)<=5.5&&afloat(p.x,p.y)===o.water
+     })
+     if(!seat)continue
+     const x=round(o.x),y=round(o.y)
+     hunt=state.hunts[key]={seat:+seat,x,y,toX:x,toY:y,start:t,dir:o.dir}
+    }
+    const target=players[hunt.seat],running=t-hunt.start>=3000
+    if(!target||target.away||inTown(target.x,target.y)||afloat(target.x,target.y)!==o.water||
+       dist(hunt.x-target.x,hunt.y-target.y)>(running?10:6.5)){
+     delete state.hunts[key];continue
+    }
+    if(running){
+     Object.assign(o,hunt,{hunting:true,wait:0,walking:false})
+     advance(o,dt,target)
+     for(const k of ['x','y','toX','toY','dir','walking'])hunt[k]=o[k]
+    }
+   }
+  }
+  function place(o,seat){
+   const key=spawnKey(o)
+   if(!ready||state.hidden[key])return false
+   const hunt=state.hunts[key],time=now()
+   if(!hunt){patrol(o,time);return true}
+   const t=performance.now(),f=1-Math.exp(-Math.max(0,t-(o.drawAt||0))/65)
+   o.drawAt=t;o.x+=(hunt.x-o.x)*f;o.y+=(hunt.y-o.y)*f
+   o.walking=hunt.walking;o.dir=hunt.dir
+   o.alert=hunt.seat===seat?Math.max(.001,(time-hunt.start)/1000):0
+   o.hunting=o.alert>=3
+   return true
+  }
+  const api={state,receive,claim,tick,place,clock:n=>offset=n,
+   get ready(){return ready},get hunts(){return Object.entries(state.hunts).map(([k,h])=>{
+    const o=locate(...k.split(',').map(Number))
+    return o&&{...o,x:h.x,y:h.y}
+   }).filter(Boolean)}}
+  return api
+ }
  function residents(bx,by){
   const group=[]
   for(let i=0;i<4;i++)for(let j=0;j<9;j++){
    const x=bx*B+(i%2)*8+floor(hash(bx,by,j*8+i+32)*8)
    const y=by*B+floor(i/2)*8+floor(hash(by,bx,j*8+i+65)*8)
    if(central(x,y)||landmark(x,y))continue
-   const tile=field(x,y)
+   const tile=naturalTile(x,y)
    if(tile.solid&&!tile.water)continue
    if(hash(bx,by,932+i)<.20)break
    const water=!!tile.water,t=trips[tile.i],pool=t.poolKey||t.id
@@ -685,7 +853,7 @@ const valley=(()=>{
   }
   return null
  }
- function advance(o,dt){
+ function advance(o,dt,target=player){
   let dx=o.toX-o.x,dy=o.toY-o.y,d=dist(dx,dy)
   if(d<.001){
    o.x=o.toX;o.y=o.toY;o.walking=false
@@ -693,14 +861,14 @@ const valley=(()=>{
     const next=o.route?.pop()
     if(next){o.toX=next.x;o.toY=next.y}
    }else if(o.hunting){
-    if(gap(o)<1.1)return
+    if(dist(target.x-o.x,target.y-o.y)<1.1)return
     o.wait-=dt
     if(o.wait>0)return
-    const next=routeTo(o,(x,y)=>dist(x-player.x,y-player.y)<=1.1,360)?.pop()
+    const next=routeTo(o,(x,y)=>dist(x-target.x,y-target.y)<=1.1,360)?.pop()
     if(next){
      o.toX=next.x;o.toY=next.y
-     const sx=Math.sign(round(player.x)-o.x),sy=Math.sign(round(player.y)-o.y)
-     if(sx&&sy&&gap(o)>2&&(next.x===o.x+sx||next.y===o.y+sy)&&roamingTile(o.x+sx,o.y,o.water)&&
+     const sx=Math.sign(round(target.x)-o.x),sy=Math.sign(round(target.y)-o.y)
+     if(sx&&sy&&dist(target.x-o.x,target.y-o.y)>2&&(next.x===o.x+sx||next.y===o.y+sy)&&roamingTile(o.x+sx,o.y,o.water)&&
         roamingTile(o.x,o.y+sy,o.water)&&roamingTile(o.x+sx,o.y+sy,o.water)){
       o.toX=o.x+sx;o.toY=o.y+sy
      }
@@ -711,7 +879,7 @@ const valley=(()=>{
     const a=floor(Math.random()*4)
     for(let n=0;n<4;n++){
      const [u,v]=steps[(a+n)%4],x=o.x+u,y=o.y+v
-     if(dist(x-o.ax,y-o.ay)>3.5||!roamingTile(x,y,o.water)||dist(x-player.x,y-player.y)<1.3)continue
+     if(dist(x-o.ax,y-o.ay)>3.5||!roamingTile(x,y,o.water)||dist(x-target.x,y-target.y)<1.3)continue
      o.toX=x;o.toY=y;break
     }
     o.wait=.2+Math.random()*1.4
@@ -723,7 +891,7 @@ const valley=(()=>{
    if(dx)o.dir=Math.sign(dx)
    o.x+=dx*step;o.y+=dy*step;o.walking=true
    // Carry unused movement across tile boundaries, even on slower screens.
-   if(o.hunting&&dt*speed>d+.0001)advance(o,dt-d/speed)
+   if(o.hunting&&dt*speed>d+.0001)advance(o,dt-d/speed,target)
   }
  }
  function knockout(o){
@@ -743,11 +911,11 @@ const valley=(()=>{
   $('loss47').textContent=D[o.species-1][0]+' te alcanzó. Regresaste a la plaza con toda la vida. Perdiste los objetos de la mochila, los equipados y $'+(balance-advSave.money)+'. Te quedan $'+advSave.money+'.'
   refreshQuickItems();popup('ko47')
  }
- function wander(dt){
+ function wander(dt,activeSeconds=dt){
   const x=player.x,y=CFG.firstPerson?player.y:cameraY(),w=CFG.firstPerson?17:viewportW/(ratio*T*2),h=CFG.firstPerson?17:viewportH/(ratio*T*2)
   const visible=(a,b)=>abs(a-x)<=w+.8&&b>=y-h-.4&&b<=y+h+1.8
   const now=performance.now(),safe=inTown(player.x,player.y),boat=afloat(player.x,player.y)
-  const active=new Set(travelers),seen=[]
+  const active=new Set(shared?[]:travelers),seen=[]
   localWild=[];near=null
   hitDelay=Math.max(0,hitDelay-dt)
   for(let i=floor((x-w-5)/B);i<=floor((x+w+5)/B);i++){
@@ -757,7 +925,15 @@ const valley=(()=>{
    }
   }
   let alert=null
+  if(shared){
+   const present=new Set([...active].map(spawnKey))
+   for(const o of shared.hunts)if(!present.has(spawnKey(o))&&visible(o.x,o.y))active.add({...o})
+  }
   for(const o of active){
+   if(shared){
+    if(!shared.place(o,membership?.id))continue
+    if(o.alert&&(!alert||o.hunting&&!alert.hunting||o.hunting===alert.hunting&&gap(o)<gap(alert)))alert=o
+   }else{
    if(o.hideUntil>now)continue
    if(o.leaving){
     if(!visible(o.x,o.y)){withdraw(o,35000);continue}
@@ -766,9 +942,12 @@ const valley=(()=>{
      if(!o.route){o.leaving=false;travelers.delete(o);o.retry=now+3000}
     }
    }
+   if(o.danger&&o.leaving&&!safe&&o.water===boat&&gap(o)<=5.5){
+    o.leaving=false;o.route=null
+   }
    if(o.danger&&!o.leaving){
     const d=gap(o)
-    if(safe||d>(o.hunting?10:5.5)||o.water!==boat){
+    if(safe||d>(o.hunting?10:o.alert?6.5:5.5)||o.water!==boat){
      if(o.hunting){
       o.hunting=false
       if(!visible(o.x,o.y)){withdraw(o,20000);continue}
@@ -777,12 +956,18 @@ const valley=(()=>{
      o.alert=0
     }else{
      travelers.add(o)
-     o.alert+=dt
-     if(o.alert>=3&&!o.hunting){o.hunting=true;o.wait=0}
+     o.alert+=activeSeconds
+     if(o.alert>=3&&!o.hunting){
+      o.hunting=true;o.wait=0
+      o.toX=round(o.x);o.toY=round(o.y)
+     }
      if(!alert||o.hunting&&!alert.hunting||o.hunting===alert.hunting&&d<gap(alert))alert=o
     }
    }
-   advance(o,dt)
+   // Stay focused during the warning instead of wandering out of range.
+   if(!o.alert||o.hunting)advance(o,dt)
+   else o.walking=false
+   }
    if(o.hunting&&gap(o)<=1.15&&!hitDelay){
     hitDelay=1.6;advSave.regenIn=5
     albaSound.cue('hit')
@@ -797,7 +982,7 @@ const valley=(()=>{
    if(canReach(o)&&(!near||(o.hunting&&!near.hunting)||!!o.hunting===!!near.hunting&&gap(o)<gap(near)))near=o
   }
   for(const {guard} of ruins){
-   if(!visible(guard.x,guard.y)||cleared(guard.guardian))continue
+   if(!visible(guard.x,guard.y)||cleared(guard.guardian)||shared?.state.hidden[spawnKey(guard)])continue
    localWild.push(guard)
    if(canReach(guard))near=guard
   }
@@ -811,12 +996,12 @@ const valley=(()=>{
   }
   // Keep the most relevant creatures. Surplus animals walk past the edge before despawning.
   const cap=clamp(round(w*h/22.5),3,7)
-  if(seen.length>cap){
+  if(!shared&&seen.length>cap){
    seen.sort((a,b)=>gap(b)-gap(a))
    let extra=seen.length-cap
    for(const o of seen){
     if(extra<=0)break
-    if(o===near||o.alert||o.retry>now)continue
+    if(o===near||o.alert||o.danger&&gap(o)<7||o.retry>now)continue
     const path=routeTo(o,(a,b)=>!visible(a,b),700)
     if(!path){o.retry=now+3000;continue}
     o.leaving=true;o.route=path;travelers.add(o);extra--
@@ -917,7 +1102,7 @@ const valley=(()=>{
    rg.fillStyle=color;rg.fillRect(round(u)-r,round(v)-r,r*2,r*2)
   }
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
-  for(const site of sites)if(!cleared(site.key))dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',chest:'#db9bff'})[site.kind],3)
+  for(const site of sites)if(!cleared(site.key))dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',chest:'#db9bff'})[site.kind],3)
   drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
  }
  const arrowColors=['#ff514d','#37d5ff','#d392ff','#ffcc34','#53ee8c','#ff86c4']
@@ -935,9 +1120,18 @@ const valley=(()=>{
    g.strokeStyle='white';g.lineWidth=.24;g.stroke()
    g.fillStyle=arrowColors[id-1];g.fill();g.restore()
   }
-  const used=[[px(player),py(player)]]
+  const used=[[px(player),py(player)]],edge=[]
   for(const q of visitors){
    const x=px(q),y=py(q)
+   if(!large&&dist(x-69,y-69)>55){
+    const angle=Math.atan2(y-69,x-69)
+    let u,v
+    for(const offset of [0,.26,-.26,.52,-.52,.78]){
+     u=69+60*cos(angle+offset);v=69+60*sin(angle+offset)
+     if(edge.every(([a,b])=>dist(a-u,b-v)>=15))break
+    }
+    edge.push([u,v,q.id]);continue
+   }
    if(x<0||x>=g.canvas.width||y<0||y>=g.canvas.height)continue
    let u=x,v=y
    // Separate overlapping markers, including players arriving on the same tile.
@@ -951,6 +1145,17 @@ const valley=(()=>{
     g.save();g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle='#112c41';g.lineWidth=2;g.stroke();g.restore()
    }
    arrow(q,u,v,q.id)
+  }
+  if(!large){
+   $('miniBtn').classList.toggle('north63',edge.some(([x,y])=>abs(x-69)<28&&y<40))
+   g.save()
+   for(const [x,y,id] of edge){
+    g.beginPath();g.arc(x,y,5.5,0,2*Math.PI)
+    g.strokeStyle='#0c293a';g.lineWidth=5;g.stroke()
+    g.strokeStyle='white';g.lineWidth=2;g.stroke()
+    g.fillStyle=arrowColors[id-1];g.fill()
+   }
+   g.restore()
   }
   arrow(player,px(player),py(player),self)
   if(large){
@@ -1065,7 +1270,7 @@ const valley=(()=>{
     g.fillStyle=i%2?'#fff1d9':'#ffc1bf';g.fillRect(o.x*T+round(8*sin(tick+i)+a*31-9),o.y*T+round(a*54)-38,2,2)
    }
    if(focus){
-    const lift=focus.kind==='board'?55:78
+    const lift=focus.kind==='bank'?48:focus.kind==='board'?55:78
     c=g;const y=focus.y*T-lift+round(2*sin(tick))
     for(let i=0;i<7;i++){r(focus.x*T-7+i,y+i,15-2*i,3,ink);r(focus.x*T-5+i,y+i+1,Math.max(1,11-2*i),1,gold)}
    }
@@ -1248,7 +1453,7 @@ const valley=(()=>{
  }
  let surf=false,cut=false,nextGrowth=0,shoreHint=0
  function refreshMoves(){
-  const moves=new Set(advSave.party.flatMap(storyMoveNames))
+  const moves=new Set(advSave.party.flatMap(member=>storyMoveNames(member)))
   surf=moves.has('Surf');cut=moves.has('Corte')
  }
  function canWalk(x,y){return legal(x,y)&&(surf||!afloat(x,y))}
@@ -1286,10 +1491,22 @@ const valley=(()=>{
   }
   return best
  }
- function harvest({x,y}){
+ function reserve(kind,x,y,done){
+  if(!shared)return done()
+  if(!shared.ready)return message('Sincronizando la sala…')
+  if(claimPending||queued)return
+  claimPending=true
+  const save=advSave
+  queued={op:'claim',kind,x,y,done(){
+   if(advSave===save&&panel.classList.contains('on')&&!modal)done()
+  }}
+  if(!pending){clearTimeout(timer);sync()}
+ }
+ function harvest({x,y},granted=false){
   if(!cut)return message('Necesitas Corte en tu equipo.')
   const bag=advSave.bag,roll=Math.random(),n=Math.min(999-bag.wood,roll<.6?1:roll<.9?2:3)
   if(!n)return message('No cabe más madera en la mochila.')
+  if(shared&&!granted)return reserve('tree',x,y,()=>harvest({x,y},true))
   bag.wood+=n
   advSave.timber[x+','+y]=Date.now()+600000
   const xp=awardPlayer('cut',5)
@@ -1344,6 +1561,8 @@ const valley=(()=>{
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
+  const hide=!fishingSpot()
+  if(cast.hidden!==hide)cast.hidden=hide
  }
  function move(dt){
   let dx=0,dy=0
@@ -1377,6 +1596,7 @@ const valley=(()=>{
    if(!CFG.firstPerson){delete player.yaw;player.dir=abs(dx)>abs(dy)?(dx>0?1:3):(dy>0?0:2)}
    const x=player.x+speed*dx/norm,y=player.y+speed*dy/norm
    const oldX=player.x,oldY=player.y
+   if(!afloat(oldX,oldY)&&afloat(x,y))refreshMoves()
    if(canWalk(x,player.y))player.x=x
    if(canWalk(player.x,y))player.y=y
    if(surf&&afloat(player.x,player.y)&&!afloat(oldX,oldY)){
@@ -1401,7 +1621,7 @@ const valley=(()=>{
  function tick(time){
   if(!panel.classList.contains('on')){reset();return}
   raf=requestAnimationFrame(tick)
-  if(modal||editing||document.hidden){prev=time;return}
+  if(modal||editing||document.hidden||claimPending){prev=time;return}
   const idle=!drag&&!look&&!yawDelta&&!keys.size&&!destination.length&&!visitors.length
   if(time<=prev||(idle&&time-prev<31))return
   const elapsed=time-prev,dt=Math.min(.06,elapsed*.001);prev=time
@@ -1415,13 +1635,14 @@ const valley=(()=>{
    FirebaseParty.move(membership.token,locationPacket())
   }
   if(!panel.classList.contains('on')||modal)return
-  recover(dt);wander(dt);controls();updateRadar(time)
+  recover(dt);wander(dt,elapsed/1000);controls();updateRadar(time)
   if(lastMessage&&time>lastMessage){$('hint45').hidden=true;lastMessage=0}
   if(frame)dirty=true
   if(dirty&&(!frame||time-lastWrite>2200)){persistAdventure();lastWrite=time;dirty=false}
   draw(time)
  }
  function open(){
+  encounterKey=''
   if(worldSave!==advSave){
    activeZone=candidate='';arrivalFx?.cancel();$('arrival54').hidden=true
    advSave.stamina=Number.isFinite(advSave.stamina)?clamp(advSave.stamina,0,100):100
@@ -1447,6 +1668,7 @@ const valley=(()=>{
     player=advSave.position=dryLand();persistAdventure();message('Sin Surf · Has vuelto a tierra.')
    }
   }
+  if(modal===fishPanel)fishing=null
   if(modal)modal.hidden=true
   modal=null;reset()
  }
@@ -1497,6 +1719,7 @@ const valley=(()=>{
  }
 
  function pause(){
+  if(claimPending)return
   popup('pause45')
   $('priceHome49').textContent=quote().label
   AlbaMenus.pause()
@@ -1504,26 +1727,120 @@ const valley=(()=>{
  function search(chosen){
   if(inTown(player.x,player.y)||encounterBusy)return
   if(!canReach(chosen))return message('Acércate un poco más.')
+  if(shared){
+   if(!advSave.party.some(r=>makeStoryMon(r).hp>0))return message('Tu equipo necesita descansar.')
+   return reserve('encounter',chosen.ax,chosen.ay,()=>{
+    if(!modal&&panel.classList.contains('on')&&!encounterBusy)beginEncounter(chosen)
+   })
+  }
+  beginEncounter(chosen)
+ }
+ function beginEncounter(chosen){
   advSave.trip=(chosen?.habitat||region()).id
   reset()
   persistAdventure()
   forage(chosen)
   if(encounterBusy){
-   if(!chosen.guardian)withdraw(chosen,30000)
+   if(shared)encounterKey=spawnKey(chosen)
+   else if(!chosen.guardian)withdraw(chosen,30000)
    near=null;hitDelay=2
   }
  }
+ // Fishing creates a personal encounter. It never removes a roaming resident.
+ const cast=$('cast63'),fishPanel=$('fish63'),reel=$('reel63')
+ let spot=null,shore='',fishing=null
+ function fishingSpot(){
+  if(!advSave.bag.rod||inTown(player.x,player.y))return null
+  const x=round(player.x),y=round(player.y),key=x+','+y
+  if(shore!==key){
+   shore=key;spot=null
+   for(const [dx,dy] of [[0,0],...steps,[1,1],[1,-1],[-1,1],[-1,-1]]){
+    const t=field(x+dx,y+dy)
+    if(t.water){spot=trips[t.i];break}
+   }
+  }
+  return spot
+ }
+ function startFishing(){
+  const area=fishingSpot()
+  if(!area||modal||editing||claimPending||encounterBusy||!panel.classList.contains('on'))return
+  if(!advSave.party.some(r=>makeStoryMon(r).hp>0))return message('Descansa antes de pescar.')
+  popup('fish63')
+  const lv=Math.min(100,area.lv[0]+floor(Math.random()*(area.lv[1]-area.lv[0]+1))+floor(Math.max(0,dist(player.x,player.y)/SCALE-35)**.65*.32))
+  const species=wildSpeciesAt(area.poolKey||area.id,lv,Math.random,true)
+  const difficulty=Math.min(1,lv/85+Math.random()*.23)
+  const f=fishing={held:false,started:false}
+  let fish=.26,bar=.26,speed=0,target=fish,change=0,progress=.32,last=performance.now()
+  const height=.33-.11*difficulty
+  $('zone63').style.height=height*100+'%'
+  $('zone63').classList.remove('miss63')
+  $('bite63').textContent='Lanzando…'
+  $('grade63').textContent=difficulty<.35?'Aguas tranquilas':difficulty<.7?'Tirones rápidos':'Corriente fuerte'
+  let wait=.8+Math.random()*1.2
+  function frame63(now){
+   if(f!==fishing||modal!==fishPanel)return
+   const dt=document.hidden?0:clamp((now-last)/1000,0,.05)
+   last=now
+   if(wait>0){
+    wait-=dt
+    if(wait<=0){$('bite63').textContent='¡Ha picado!';albaSound.cue('find')}
+   }else{
+    change-=dt
+    if(change<=0){
+     change=.85+Math.random()*.9-.47*difficulty
+     target=clamp(fish+(Math.random()-.5)*(1.1+difficulty),.055,.945)
+     if(abs(target-fish)<.13)target=fish>.5?fish-.25:fish+.25
+    }
+    const pace=dt*(.34+.36*difficulty)
+    fish+=clamp(target-fish,-pace,pace)
+    if(f.held)f.started=true
+    speed=clamp(speed+(f.held?2.45:-1.85)*dt,-.86,.92)
+    bar+=speed*dt
+    if(bar<height/2||bar>1-height/2){
+     bar=clamp(bar,height/2,1-height/2)
+     speed=bar===height/2?-speed*.24:0
+    }
+    const inside=abs(fish-bar)<=height/2&&f.started
+    $('zone63').classList.toggle('miss63',!inside)
+    progress+=dt*(inside ? .17 : -.105-.045*difficulty)
+   }
+   $('zone63').style.bottom=(bar-height/2)*100+'%'
+   $('catch63').style.bottom=fish*100+'%'
+   $('gain63').value=progress
+   $('pct63').textContent=round(clamp(progress,0,1)*100)+'%'
+   if(progress<=0){
+    close();message('Se escapó. Puedes volver a lanzar la caña.')
+   }else if(progress>=1){
+    close();awardPlayer('fish',5+round(8*difficulty))
+    advSave.trip=area.id;persistAdventure()
+    forage({species,lv,habitat:area,water:true})
+   }else requestAnimationFrame(frame63)
+  }
+  requestAnimationFrame(frame63)
+ }
+ cast.onclick=startFishing
+ $('stop63').onclick=close
+ reel.onpointerdown=e=>{
+  if(!fishing||e.button!==0)return
+  e.preventDefault();reel.setPointerCapture(e.pointerId);fishing.held=true
+ }
+ const release=()=>{if(fishing)fishing.held=false}
+ reel.onlostpointercapture=reel.onpointerup=reel.onpointercancel=release
+ addEventListener('blur',release)
+ addEventListener('keyup',e=>{if(e.code==='Space')release()})
  function interact(){
+  if(claimPending)return
   const o=siteAt(player.x,player.y)
   if(!o){
    const tree=treeTarget()
    if(tree)return harvest(tree)
    if(near&&canReach(near))return search(near)
+   if(fishingSpot())return startFishing()
    return message('No hay nada al alcance.',1300)
   }
   reset();player.dir=2;persistAdventure()
   if(o.kind==='chest')collect(o)
-  else if(o.kind==='center')interior.enter('center')
+  else if(o.kind==='bank'||o.kind==='center')interior.enter(o.kind)
   else if(o.kind==='shop')openShop()
   else openAtlas()
  }
@@ -1546,9 +1863,11 @@ const valley=(()=>{
   message('Busca un espacio libre.')
  }
  const friends=Friends.create({
-  send(cmd){queued=cmd;if(!pending){clearTimeout(timer);sync()}},
-  notify(){message('Invitación recibida · Abre Multijugador',5000)},
-  visible:()=>modal===room,
+  send(cmd){if(claimPending)throw Error('Espera a que termine la acción.');queued=cmd;if(!pending){clearTimeout(timer);sync()}},
+  available:()=>!modal&&!editing&&!claimPending&&panel.classList.contains('on'),
+  biome:()=>region().id,
+  openRoom:()=>$('multi46').click(),
+  message,
   wild(n){
    const area=region(),lead=advSave.party.find(r=>makeStoryMon(r).hp>0)
    return Array.from({length:n},(_,i)=>{
@@ -1565,10 +1884,12 @@ const valley=(()=>{
   $('multi46').dataset.live=String(!!membership)
   $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
   $('code46').textContent=membership?'Sala '+membership.code+(membership.host?' · Anfitrión':''):''
-  if(membership)$('message46').textContent='Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
+  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad todos la versión 63':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
  }
  function leave(){
   const old=membership
+  if(shared){shared=null;invalidateRoom()}
+  claimPending=false;encounterKey=''
   epoch++;clearTimeout(timer);membership=null;visitors=[];pending=false;queued=null;friends.clear()
   report()
   if(old)request('leave',old).catch(()=>{})
@@ -1587,7 +1908,10 @@ const valley=(()=>{
     return {...p,samples,name:av.name||'J'+p.id,k:'peer',avatar:av}
    })
  }
- function locationPacket(){return {x:player.x,y:player.y,dir:player.dir,heading:heading(player)}}
+ function locationPacket(){
+  return {x:player.x,y:player.y,dir:player.dir,heading:heading(player),
+   away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
+ }
  let nextPacket=0
  async function request(action,session){
   if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde una página web.')
@@ -1597,7 +1921,12 @@ const valley=(()=>{
   const sprite=avatar.customActive!==false?avatar.customSprite||'':''
   const data={...session,action,look,sprite,name:avatar.name.slice(0,12),position:locationPacket(),receive:receivePlayers}
   if(window.POKE_FIREBASE?.databaseURL===null)throw Error('Falta configurar la URL de Realtime Database.')
-  if(window.POKE_FIREBASE?.databaseURL)return FirebaseParty.request(data)
+  if(window.POKE_FIREBASE?.databaseURL){
+   if(action==='create'||action==='join')data.world=makeWorld(action==='create')
+   const result=await FirebaseParty.request(data)
+   if(data.world)result.world=data.world
+   return result
+  }
   const response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Este alojamiento necesita el servidor de Pokevolve para jugar en grupo.')
   const result=await response.json()
@@ -1616,6 +1945,12 @@ const valley=(()=>{
    if(stamp!==epoch)return
    const {id,code:roomId,token}=result
    membership={id,code:roomId,token,host:result.host}
+   if(result.world){shared=result.world;invalidateRoom()}
+   if(cmd?.op==='claim'){
+    claimPending=false
+    if(result.granted)cmd.done()
+    else message(result.warning||'Acción cancelada. Vuelve a intentarlo.')
+   }
    if(result.changed){
     friends.clear()
     if(advSave.pending52)Friends.recover(()=>report())
@@ -1637,8 +1972,9 @@ const valley=(()=>{
  window.session46={leave}
  window.addEventListener('pagehide',leave)
  $('multi46').onclick=()=>{
+  if(claimPending)return message('Espera a que termine la acción.')
   $('priceRally49').textContent=quote().label
-  popup('room46');$('message46').textContent='Exploración compartida';report();friends.paint()
+  popup('room46');$('message46').textContent='Exploración compartida';report();friends.refresh();friends.paint()
  }
  $('closeRoom46').onclick=close
  $('host46').onclick=()=>sync('create')
@@ -1802,7 +2138,7 @@ const valley=(()=>{
   const x=player.x+(e.clientX-view.clientWidth/2)/ratio/T,y=cameraY()+(e.clientY-view.clientHeight/2)/ratio/T
   const target=localWild.find(o=>dist(x-o.x,y-o.y+.5)<1.2)
   if(target&&canReach(target))return search(target)
-  const site=sites.find(o=>abs(x-o.x)<(o.kind==='chest'?0.75:o.kind==='board'?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='chest'?1:o.kind==='board'?2.5:4.1))
+  const site=sites.find(o=>abs(x-o.x)<(o.kind==='chest'?0.75:['bank','board'].includes(o.kind)?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='chest'?1:['bank','board'].includes(o.kind)?2.5:4.1))
   if(site){
    if(site===focus)return interact()
    if(CFG.tapMove)navigate(site.x,site.y+1,site)
@@ -1814,6 +2150,7 @@ const valley=(()=>{
  addEventListener('keydown',e=>{
   if($('preferences57').open||!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
   const k=directionKey(e)
+  if(modal===fishPanel&&e.code==='Space'&&e.target!==$('stop63')){e.preventDefault();fishing.held=true;return}
   if(modal===$('birth56'))return
   if(editing){if(k==='Escape')stopEditing(false);return}
   if(e.key==='Escape'&&destination.length&&!modal){cancelAction();return}
@@ -1877,7 +2214,7 @@ const valley=(()=>{
   const px=x=>round(320+(x-mx)*s),py=y=>round(320+(y-my)*s)
   if(span<=64){
    scene(ac,mx,my,s/T,0,true)
-   for(const o of sites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y-(o.kind==='board'?2.6:5.1)),o.name)
+   for(const o of sites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y+(o.kind==='bank'?1.6:o.kind==='board'?-2.6:-5.1)),o.name)
    if(abs(mx)<span/2+12&&abs(my)<span/2+12){
     for(const [x,y,t] of [[0,-12,'N'],[12,0,'E'],[0,12,'S'],[-12,0,'O']])if(abs(x-mx)<span/2&&abs(y-my)<span/2)mapLabel(px(x),py(y),t)
    }

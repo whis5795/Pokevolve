@@ -203,3 +203,39 @@
 #indoor50 .machines58 .shopAction58:enabled:hover{background:#7057bd}
 #indoor50 .ware50.locked58{background:#e2e7ed;border-color:#b8c6d2;box-shadow:inset 0 -3px #afbbc9;cursor:default}
 #indoor50 .locked58 .shopAction58{background:#4b5966;border-color:transparent;opacity:1}
+/* Banco Alba */
+#indoor50[data-kind=bank]{background:radial-gradient(ellipse at 30% 28%,#485f7c,#101e34 75%)}
+#indoor50[data-kind=bank] .desk50{border-color:#c8a366;background:linear-gradient(150deg,#263e5b,#0e2234 75%);gap:10px}
+#indoor50[data-kind=bank] header small{color:var(--gold)}
+#indoor50[data-kind=bank] .tools55{grid-template-columns:minmax(0,1fr) 35%}
+#indoor50[data-kind=bank] .modes50 button{flex:1}
+#indoor50[data-kind=bank] #services50{gap:8px}
+.balance62{display:grid;grid-template-columns:1fr 1fr;border-radius:14px;background:linear-gradient(110deg,#fae6b5,#f6c978);padding:10px 0;box-shadow:inset 0 -3px #c28b4d;color:#192c3c}
+.balance62 div{padding:0 12px;overflow-wrap:anywhere}
+.balance62 div+div{border-left:1px solid #99632a66}
+#indoor50 .balance62 small{color:#63421c;font-weight:700}
+.balance62 strong{display:block;font-size:clamp(16px,2.6vmin,23px);font-variant-numeric:tabular-nums}
+#indoor50 .asset62{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:9px;background:#25445a;padding:9px;border:1px solid #466479;border-radius:14px;margin-bottom:6px;text-align:left;overflow-wrap:anywhere}
+#indoor50 .asset62:first-child{background:#112737;border-color:#b69861}
+#indoor50 .asset62 button{font-size:13px;color:#11343d;background:#91e3c7;border:0;padding:6px 9px}
+#indoor50 .asset62 button:enabled:hover{background:#b9f8e0}
+#indoor50 .asset62:first-child button{background:var(--gold)}
+#indoor50 .asset62 small{display:block;color:#c3dae2}
+#indoor50 .asset62 :is(.bag-art,svg){width:39px;height:39px}
+#indoor50 .coin62{display:grid;place-items:center;width:37px;height:37px;border:3px solid #ffe5a0;border-radius:50%;background:#f7bd51;box-shadow:inset 0 0 0 2px #c98535,0 3px #90582f;color:#694117;font:900 21px system-ui}
+#indoor50 .safe62{color:#a7e6ca;text-align:center}
+@media(max-aspect-ratio:11/10),(max-width:650px) and (min-height:501px){
+ #indoor50[data-kind=bank]{grid-template-rows:minmax(0,25%) minmax(0,1fr)}
+ #indoor50[data-kind=bank] #roomArt50{width:100%;object-fit:cover;object-position:center 40%}
+}
+@media(max-height:500px) and (min-aspect-ratio:11/10){
+ #indoor50[data-kind=bank]{grid-template-columns:minmax(0,1fr) minmax(300px,55vw)}
+ #indoor50[data-kind=bank] :is(.desk50,#services50){gap:4px}
+ #indoor50 .balance62{padding:4px 0}
+ #indoor50 .asset62{padding:5px}
+ #indoor50 .safe62{font-size:11px;line-height:1.2}
+}
+@media(max-height:365px){
+ #indoor50[data-kind=bank] #services50{overflow-y:auto}
+ #indoor50 #vault62{min-height:100px}
+}
