@@ -306,9 +306,9 @@ const interior=(()=>{
  }
  const basic=[...new Set([...Object.values(SHOP_STOCK).flat(),...trips.flatMap(t=>t.loot),'revive','everstone'])]
  const unlocks=['mtcut','mtsurf',...Object.keys(STORY_ITEMS)
-  .filter(k=>!basic.includes(k)&&packType(k)!=='material'&&!['mtcut','mtsurf'].includes(k))
+  .filter(k=>!basic.includes(k)&&STORY_ITEMS[k].icon!=='material'&&!['mtcut','mtsurf'].includes(k))
   .sort((a,b)=>STORY_ITEMS[a].price-STORY_ITEMS[b].price)]
- const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT',material:'Materiales'}
+ const types={all:'Todo',ball:'Captura',med:'Curas',held:'Equipo',candy:'EXP',stone:'Piedras',mt:'MT',material:'Materiales',fish:'Peces'}
  function stock(){
   const end=Math.min(unlocks.length,2*(playerRank()-1))
   return [...(playerRank()>=3?['rod']:[]),...unlocks.slice(0,end).reverse(),...basic]

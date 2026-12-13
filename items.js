@@ -12,6 +12,14 @@ const itemIconArt=(()=>{
  const leaf='M16 39Q8 17 43 12Q44 43 16 39Z'
  function art(k){
   const mt=MT_DATA[k],ball=BALL_DATA[k],stone=STONE_DATA[k],sweet=CANDY_DATA[k],held=HELD_DATA[k]
+  if(FISH_DATA[k]){
+   const {color,path:swim,rank}=FISH_DATA[k],slim=['fish_anguila','fish_lucio','fish_boqueron','fish_alburno'].includes(k)
+   const stripes=Array.from({length:rank},(_,i)=>line('M'+(22+i*4)+' 19l-2 '+(4+Number(swim[i])%6),'#1d3b5c77',2)).join('')
+   return '<g transform="translate(0 28) scale(1 '+(slim?.58:1)+') translate(0 -28)">'+
+    path('M37 28L52 16L49 28L52 40Z',color)+path('M17 19L27 9L36 20M24 36L33 46L34 33',color)+
+    path('M4 29Q15 5 42 26V31Q16 50 4 29Z',color)+fill('M8 31Q22 36 40 29Q20 45 8 31','#fff9ddd9')+
+    stripes+line('M19 23Q24 28 19 33',ink,1.4)+circle(13,26,4,ivory,ink,1.5)+circle(12,26,2,ink,ink,0)+'</g>'
+  }
   if(mt)return circle(26,27,22,ink)+circle(26,25,21,mt.color)+circle(26,25,18,'none','#fff8',1)+
    fill('M26 25L7 19Q10 10 19 7ZM26 25L44 30Q40 40 32 43Z','#ffffffa6')+
    fill('M26 25L40 11L45 18ZM26 25L12 40L8 34Z','#26334f4d')+

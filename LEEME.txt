@@ -1,12 +1,12 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V65
+POKÉMON EVOLVED · VALLE DE ALBA · V66
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
 
 COMBATE Y EQUIPO
 Los nuevos compañeros empiezan con uno o dos ataques. A partir del nivel 6 aprenden técnicas según sus tipos. La mochila muestra ambos tipos cuando corresponda. Los movimientos que ya guardaste se conservan.
-El escenario del combate refleja el hábitat y la fase del día. Los guardianes luchan en ruinas. Al pescar o combatir en el agua se usan plataformas acuáticas.
+El escenario del combate refleja el hábitat y la fase del día. Los guardianes luchan en ruinas. Al combatir en el agua se usan plataformas acuáticas.
 En una sala Firebase, dos entrenadores pueden interactuar con el mismo salvaje en un plazo de tres segundos. Ambos eligen compañero y entran en el combate cooperativo amistoso. Si nadie se une, empieza el combate individual. El 2 contra 2 sigue disponible desde el menú.
 
 VIDA SALVAJE
@@ -26,7 +26,8 @@ El valle mide 40.960 por 40.960 casillas y tiene 15 biomas. Al norte de la villa
 Puedes recorrer el valle desde el inicio. No hay requisitos de nivel. A medida que te alejas de la villa, aparecen rivales más fuertes, hasta el nivel 100. Una cordillera rodea el océano y marca los límites del mapa. Acércate a un Pokémon que pasee fuera de la villa y usa la mano para iniciar un encuentro. Cada 100 EXP subes de nivel.
 
 PESCA
-Desde el nivel 3 puedes comprar una Caña de pesca por 1.200 monedas. Llévala en la mochila y pulsa Pescar en la orilla o mientras usas Surf. Cuando pique un pez, mantén pulsado el botón o la barra espaciadora para subir la franja y suelta para bajarla. Sigue al pez hasta llenar el medidor. Ganas experiencia y empieza un combate acuático. La caña se reutiliza y la pesca es individual incluso en las salas.
+Desde el nivel 3 puedes comprar una Caña de pesca por 1.200 monedas. Llévala en la mochila y pulsa Pescar en la orilla o mientras usas Surf. Antes de lanzar, lee la instrucción del reto y pulsa Empezar. La pesca elige entre once minijuegos sin repetir el anterior. Usa los botones táctiles, Espacio o las flechas laterales según el reto. Tienes 24 segundos.
+Hay diez peces de agua dulce y diez de mar, con cinco niveles de dificultad. Cada pez tiene su propia forma de nadar. Si completas el reto, ganas experiencia y el pez va a la sección Peces de la mochila. Puedes venderlo en cualquier tienda por entre 55 y 650 ₽. La pesca no inicia un combate. La caña se reutiliza y la pesca es individual incluso en las salas.
 
 BANCO ALBA
 Busca el puesto de la moneda dorada tres casillas al oeste y tres al sur del cartel de cada pueblo. Acércate por delante y pulsa Interactuar. Elige Depositar o Retirar, selecciona dinero u objetos y confirma la cantidad. Máx. mueve todo lo que cabe.

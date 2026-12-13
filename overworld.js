@@ -2025,7 +2025,7 @@ const valley=(()=>{
     player=advSave.position=dryLand();persistAdventure();message('Sin Surf · Has vuelto a tierra.')
    }
   }
-  if(modal===fishPanel)fishing=null
+  if(modal===fishPanel){fishing?.stop();fishing=null}
   if(modal)modal.hidden=true
   modal=null;reset()
  }
@@ -2111,8 +2111,8 @@ const valley=(()=>{
    near=null;hitDelay=2
   }
  }
- // Fishing creates a personal encounter. It never removes a roaming resident.
- const cast=$('cast63'),fishPanel=$('fish63'),reel=$('reel63')
+ // Fishing is local to each player and leaves roaming residents alone.
+ const cast=$('cast63'),fishPanel=$('fish63')
  let spot=null,shore='',fishing=null
  function fishingSpot(){
   if(!advSave.bag.rod||inTown(player.x,player.y))return null
@@ -2129,70 +2129,14 @@ const valley=(()=>{
  function startFishing(){
   const area=fishingSpot()
   if(!area||modal||editing||claimPending||encounterBusy||!panel.classList.contains('on'))return
-  if(!advSave.party.some(r=>makeStoryMon(r).hp>0))return message('Descansa antes de pescar.')
   popup('fish63')
-  const lv=Math.min(100,area.lv[0]+floor(Math.random()*(area.lv[1]-area.lv[0]+1))+floor(Math.max(0,dist(player.x,player.y)/SCALE-35)**.65*.32))
-  const species=wildSpeciesAt(area.poolKey||area.id,lv,Math.random,true)
-  const difficulty=Math.min(1,lv/85+Math.random()*.23)
-  const f=fishing={held:false,started:false}
-  let fish=.26,bar=.26,speed=0,target=fish,change=0,progress=.32,last=performance.now()
-  const height=.33-.11*difficulty
-  $('zone63').style.height=height*100+'%'
-  $('zone63').classList.remove('miss63')
-  $('bite63').textContent='Lanzando…'
-  $('grade63').textContent=difficulty<.35?'Aguas tranquilas':difficulty<.7?'Tirones rápidos':'Corriente fuerte'
-  let wait=.8+Math.random()*1.2
-  function frame63(now){
-   if(f!==fishing||modal!==fishPanel)return
-   const dt=document.hidden?0:clamp((now-last)/1000,0,.05)
-   last=now
-   if(wait>0){
-    wait-=dt
-    if(wait<=0){$('bite63').textContent='¡Ha picado!';albaSound.cue('find')}
-   }else{
-    change-=dt
-    if(change<=0){
-     change=.85+Math.random()*.9-.47*difficulty
-     target=clamp(fish+(Math.random()-.5)*(1.1+difficulty),.055,.945)
-     if(abs(target-fish)<.13)target=fish>.5?fish-.25:fish+.25
-    }
-    const pace=dt*(.34+.36*difficulty)
-    fish+=clamp(target-fish,-pace,pace)
-    if(f.held)f.started=true
-    speed=clamp(speed+(f.held?2.45:-1.85)*dt,-.86,.92)
-    bar+=speed*dt
-    if(bar<height/2||bar>1-height/2){
-     bar=clamp(bar,height/2,1-height/2)
-     speed=bar===height/2?-speed*.24:0
-    }
-    const inside=abs(fish-bar)<=height/2&&f.started
-    $('zone63').classList.toggle('miss63',!inside)
-    progress+=dt*(inside ? .17 : -.105-.045*difficulty)
-   }
-   $('zone63').style.bottom=(bar-height/2)*100+'%'
-   $('catch63').style.bottom=fish*100+'%'
-   $('gain63').value=progress
-   $('pct63').textContent=round(clamp(progress,0,1)*100)+'%'
-   if(progress<=0){
-    close();message('Se escapó. Puedes volver a lanzar la caña.')
-   }else if(progress>=1){
-    close();awardPlayer('fish',5+round(8*difficulty))
-    advSave.trip=area.id;persistAdventure()
-    forage({species,lv,habitat:area,water:true})
-   }else requestAnimationFrame(frame63)
-  }
-  requestAnimationFrame(frame63)
+  fishing=Fishing.open(area.land==='coast',close,()=>{close();startFishing()})
  }
  cast.onclick=startFishing
  $('stop63').onclick=close
- reel.onpointerdown=e=>{
-  if(!fishing||e.button!==0)return
-  e.preventDefault();reel.setPointerCapture(e.pointerId);fishing.held=true
- }
- const release=()=>{if(fishing)fishing.held=false}
- reel.onlostpointercapture=reel.onpointerup=reel.onpointercancel=release
- addEventListener('blur',release)
- addEventListener('keyup',e=>{if(e.code==='Space')release()})
+ const fishingKeys=['Space','ArrowLeft','ArrowRight']
+ addEventListener('blur',()=>{fishing?.up('Space');fishing?.up('ArrowRight')})
+ addEventListener('keyup',e=>{if(fishingKeys.includes(e.code))fishing?.up(e.code)})
  function interact(){
   if(claimPending)return
   const o=siteAt(player.x,player.y)
@@ -2584,7 +2528,7 @@ const valley=(()=>{
  addEventListener('keydown',e=>{
   if($('preferences57').open||!panel.classList.contains('on')||e.altKey||e.ctrlKey||e.metaKey)return
   const k=directionKey(e)
-  if(modal===fishPanel&&e.code==='Space'&&e.target!==$('stop63')){e.preventDefault();fishing.held=true;return}
+  if(modal===fishPanel&&fishingKeys.includes(e.code)&&e.target!==$('stop63')){e.preventDefault();if(!e.repeat)fishing?.down(e.code);return}
   if(modal===$('birth56'))return
   if(editing){if(k==='Escape')stopEditing(false);return}
   if(e.key==='Escape'&&destination.length&&!modal){cancelAction();return}
