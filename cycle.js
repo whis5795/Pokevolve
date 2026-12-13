@@ -3,8 +3,10 @@ const AlbaCycle=(()=>{
  const phase=15*60*1000,day=4*phase,incubation=4*day
  const names=['Mañana','Día','Tarde','Noche']
  const shades=['#ffc46921','transparent','#fc693635','#0c195579']
- const dayNumber=()=>1+Math.floor(advSave.worldMs/day)
- const index=()=>Math.floor(advSave.worldMs/phase)%4
+ let roomTime=null
+ const time=()=>roomTime?.()??advSave.worldMs
+ const dayNumber=()=>1+Math.floor(time()/day)
+ const index=()=>Math.floor(time()/phase)%4
  const caption=()=>'Día '+dayNumber()+' · '+names[index()]
  function sync(save){
   if(!Number.isFinite(save.worldMs)||save.worldMs<0)save.worldMs=0
@@ -22,13 +24,18 @@ const AlbaCycle=(()=>{
  }
  let previous=-1,lastSave=0,full=false
  function light(notify){
-  const period=Math.floor(advSave.worldMs/phase)
+  const period=Math.floor(time()/phase)
+  const minute=Math.floor(time()/60000)
+  if(light.minute!==minute||previous!==period){
+   light.minute=minute
+   $('phase56').textContent=caption()+' · '+(15-minute%15)+' min'
+  }
   if(previous===period)return
   const label=caption()
   $('light56').style.transitionDuration=notify&&!reducedFX()?'12s':'0s'
   previous=period
   $('light56').style.backgroundColor=shades[index()]
-  $('phase56').textContent=names[index()]
+
   $('date56').textContent=label
   if(notify)valley.message(label)
  }
@@ -36,10 +43,17 @@ const AlbaCycle=(()=>{
   sync(advSave);previous=-1;lastSave=advSave.worldMs;full=false
   light(false)
  }
- function advance(ms,online,pause){
+ function setRoom(clock){
+  roomTime=clock;previous=-1
+  if(advSave)light(false)
+ }
+ function elapse(ms){
   advSave.worldMs+=ms
   light(true)
   if(advSave.worldMs-lastSave>=10000){lastSave=advSave.worldMs;persistAdventure()}
+ }
+ function advance(ms,online,pause){
+  elapse(ms)
   if(!(advSave.eggDue[0]<=advSave.worldMs)||advSave.pending52||$('birth56').open)return false
   if(!AlbaPC.available()){
    if(!full)valley.message('¡El huevo se mueve! Haz sitio en el PC.',4500)
@@ -96,5 +110,5 @@ const AlbaCycle=(()=>{
    setTimeout(()=>{$('back56').hidden=false;$('back56').focus()},low?100:950)
   },low?450:2650)
  }
- return {sync,description,enter,advance,plaque,caption}
+ return {day,index,elapse,setRoom,sync,description,enter,advance,plaque,caption}
 })()

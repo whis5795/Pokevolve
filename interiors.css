@@ -69,7 +69,7 @@
 #indoor50.on:not(.quiet50) .desk50{animation:slide50 .42s cubic-bezier(.15,.7,.2,1)}
 #indoor50.on.depart50:not(.quiet50){opacity:0;transition:opacity .24s .1s}
 @keyframes enter50{from{opacity:.25}to{opacity:1}}
-@keyframes slide50{from{opacity:.1;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slide50{from{opacity:.2}to{opacity:1}}
 @media(max-aspect-ratio:11/10),(max-width:650px) and (min-height:501px){
  #indoor50{grid-template-columns:minmax(0,580px);grid-template-rows:minmax(0,36%) minmax(0,1fr);gap:12px;padding:9px}
  #indoor50 .room50{height:100%}
@@ -108,7 +108,7 @@
 #indoor50 #countItems55{color:#a3e7ce;line-height:1.25;font-weight:650}
 #indoor50 #wares50{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:9px;align-content:start;padding:1px 3px 8px 1px}
 #wares50 .empty50{grid-column:1/-1}
-#indoor50 .ware50{--accent:#157966;min-height:132px;height:auto;position:relative;display:grid;grid-template-rows:56px 1fr auto auto;cursor:pointer;text-align:left;justify-content:stretch;gap:6px;padding:9px 10px 10px;color:#203e45;background:linear-gradient(#fff8e8,#ffecc4);border:2px solid #ffe2a5;border-radius:15px;box-shadow:inset 0 -3px #d7b780,0 3px #08202b;overflow:hidden}
+#indoor50 .ware50{--accent:#157966;min-height:132px;height:auto;position:relative;display:grid;grid-template-rows:56px 1fr auto auto;cursor:default;text-align:left;justify-content:stretch;gap:6px;padding:9px 10px 10px;color:#203e45;background:linear-gradient(#fff8e8,#ffecc4);border:2px solid #ffe2a5;border-radius:15px;box-shadow:inset 0 -3px #d7b780,0 3px #08202b;overflow:hidden}
 #indoor50 .ware50[data-type=mt]{--accent:#6750ae}
 #indoor50 .ware50[data-type=ball]{--accent:#265f94}
 #indoor50 .ware50[data-type=med]{--accent:#ac374b}

@@ -109,3 +109,6 @@
  #room46.fighting63 #friends52 .field63{grid-column:1;grid-row:1/9;height:max(260px,calc(100dvh - 64px))}
  #room46.fighting63 #friends52 .effects53{grid-column:auto}
 }
+#friends52 .pair65 .their63 .platform63{right:22%;width:35%}
+#friends52 .ally65{position:absolute;right:2%;bottom:54%;width:23%;height:7%;border-radius:50%;background:#122c4059;display:grid;place-items:center;pointer-events:none}
+#friends52 .field63 .platform63{background:var(--battle-ground);box-shadow:0 3px var(--battle-edge),0 6px #17203a44}

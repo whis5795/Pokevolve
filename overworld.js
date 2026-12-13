@@ -49,7 +49,7 @@ const valley=(()=>{
   return id
  }
  function wet(x,y,i){
-  if(landmark(x,y))return false
+  if(landmark(x,y)?.town)return false
   if(i===14)return true
   const offRoad=abs(x)>1&&abs(y)>1
   x/=SCALE;y/=SCALE
@@ -58,7 +58,7 @@ const valley=(()=>{
  }
  function afloat(x,y){
   const a=round(x),b=round(y),i=biome(a,b)
-  return central(a,b)?pool(a,b):wet(a,b,i)
+  return central(a,b)?pool(a,b):!landmark(a,b)&&wet(a,b,i)
  }
  function climate(x,y){
   const d=dist(x,y)
@@ -139,7 +139,81 @@ const valley=(()=>{
    }
   }
  }
+ // Additional settlements follow the roads near Alba and the outer routes.
+ const settlements=[{x:0,y:0,name:'Villa Alba'},...towns]
+ for(const [x,y,name,tree,ground] of [
+  [-210,0,'Villa Brezo','cherry',11],[0,-275,'Paso del Viento','pine',10],
+  [510,0,'Puerto Lirio','willow',0],[0,290,'Pueblo Junco','palm',4],
+  [-2180,-470,'Alto Roble','oak',0],[1920,-1320,'Cumbre Clara','snow',10],
+  [2130,1170,'Sol de Ámbar','amber',5],[-1260,2050,'Ribera Azul','willow',0]
+ ]){
+  const town={x,y,name,tree,ground,town:true,radius:12}
+  towns.push(town);settlements.push(town);register(town)
+  for(const o of services)sites.push({...o,x:x+o.x,y:y+o.y})
+ }
+ const hiddenPlaces=[]
+ function secret(x,y,style){
+  const id=hiddenPlaces.length,temple=style===0
+  const p={x,y,id,style,secret:true,radius:temple?10:4,ground:biome(x,y),
+   name:['Templo del Alba','Campamento olvidado','Jardín hundido'][style]}
+  hiddenPlaces.push(p);register(p)
+  const key='relic'+(id*3)
+  const loot=['revive','ultraball','super','candym','duskball']
+  const chest={x,y:y-(temple?5:0),kind:'chest',secret:true,name:'Cofre abandonado',key,loot:loot[id%loot.length],count:temple?4:2}
+  if(temple){
+   chest.seals=[1,2].map(n=>'relic'+(id*3+n))
+   chest.seals.forEach((k,i)=>sites.push({x:x+(i?5:-5),y:y+1,kind:'seal',name:'Activar cristal',secret:true,key:k}))
+  }
+  sites.push(chest)
+ }
+ for(const [x,y,style] of [[-44,-21,0],[39,18,1],[12,-68,2],[-9,93,1],[104,-49,0],[-116,54,2]])secret(x,y,style)
+ for(const step of [156,830,3910]){
+  for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++){
+   if(!a&&!b)continue
+   const x=round((a+(hash(a,b,step)-.5)*.56)*step),y=round((b+(hash(b,a,step+1)-.5)*.56)*step)
+   if(wet(x,y,biome(x,y))||[...settlements,...ruins,...hiddenPlaces].some(p=>abs(p.x-x)<44&&abs(p.y-y)<44))continue
+   secret(x,y,floor(hash(a,b,step+2)*3))
+  }
+ }
+ const unmapped=[...ruins,...hiddenPlaces]
+ const secretSites=new Map()
+ for(const s of sites)if(s.secret){
+  const p=landmark(s.x,s.y)
+  if(!secretSites.has(p))secretSites.set(p,[])
+  secretSites.get(p).push(s)
+ }
+ const visibleSites=sites.filter(s=>!s.secret)
+ function nearbySites(x,y){
+  const p=landmark(round(x),round(y))
+  return p?.secret?secretSites.get(p):visibleSites
+ }
+ function secretTile(p,x,y){
+  const a=abs(x),b=abs(y),h=hash(x,y,p.id)
+  let object=null,path=false
+  if(p.style===0){
+   path=a<=1||y===2||a===5&&b<5
+   if(!x&&y===-5)object='chest'
+   else if(a===5&&y===1)object='crystal'
+   else if(!x&&y===-8)object='arch'
+   else if(a===3&&[-6,-2,4,7].includes(y))object='pillar'
+   else if((a===9||b===9)&&a>1&&b>1)object=h<.3?'rubble':'wall'
+   else if(y===-3&&a>=2&&a<=6)object='wall'
+   else if(!path&&h<.14)object='reeds'
+  }else{
+   path=a<=1&&y>=0
+   if(!x&&!y)object='chest'
+   else if(p.style===1){
+    if(a===2&&y===-2)object='lamp'
+    else if(y===-3&&a<=2||x===-3&&b<2)object='rubble'
+    else if(x===3&&y===1)object='bench'
+   }else if(a===3&&b===3)object='pillar'
+   else if(a===2&&y===-1)object='willow'
+   else if(!path&&h<.4)object='flowers'
+  }
+  return {i:p.style===0?6:p.ground,object,path,water:false,solid:!!object&&!['flowers','reeds'].includes(object)}
+ }
  function landmarkTile(p,x,y){
+  if(p.secret)return secretTile(p,x,y)
   const a=abs(x),b=abs(y),h=hash(x,y,p.id||p.ground)
   let object=null,solid=false,path=false
   if(p.town){
@@ -168,10 +242,11 @@ const valley=(()=>{
  }
  function chestArt(x,y){
   const o=sites.find(s=>s.x===x&&s.y===y)
-  return stamp(cleared(o.key)?'opened':o.lock&&!cleared(o.lock)?'sealed':'chest',0)
+  return stamp(cleared(o.key)?'opened':(o.lock&&!cleared(o.lock)||o.seals&&!o.seals.every(cleared))?'sealed':'chest',0)
  }
  function collect(o){
   if(cleared(o.key))return message('Ya abriste este cofre.')
+  if(o.seals&&!o.seals.every(cleared))return message('Activa los dos cristales del templo · '+o.seals.filter(cleared).length+'/2')
   if(o.lock&&!cleared(o.lock))return message('Vence o captura al guardián para abrirlo.')
   if(advSave.bag[o.loot]+o.count>999)return message('Haz espacio en la mochila.')
   advSave.bag[o.loot]+=o.count
@@ -656,9 +731,88 @@ const valley=(()=>{
  }
  // Normal wildlife follows a reversible, seeded trail on the Firebase clock.
  // Only claims and active chases need to travel through the room.
- let shared=null,claimPending=false,encounterKey=''
+ let shared=null,claimPending=false,encounterKey='',waitingWild=null
  const spawnKey=o=>o.ax+','+o.ay
+ // Nest anchors use the same seeded map as other wildlife. No atlas markers.
+ const nestsByBlock=new Map(),nestSpecies=new Set([59,64])
+ for(const [i,town] of settlements.entries()){
+  for(const side of [-1,1]){
+   for(let d=42+floor(hash(i,side,812)*34);d<105;d++){
+    const x=town.x+d*side,y=town.y+side*3
+    if(landmark(x,y)||naturalTile(x,y).solid||naturalTile(x,y).water||
+       ![1,2,3].every(j=>{const t=naturalTile(x,y-j*side);return !t.solid&&!t.water}))continue
+    const k=floor(x/B)+floor(y/B)*SIZE
+    if(!nestsByBlock.has(k))nestsByBlock.set(k,[])
+    nestsByBlock.get(k).push({x,y,species:side>0?64:59})
+    break
+   }
+  }
+ }
+ let soloNests=null,nearNest=null,localNests=[]
+ const isNight=ms=>floor(ms/(AlbaCycle.day/4))%4===3
+ const watchDuration=180000
+ function guardPost(o){
+  for(const [dx,dy] of steps){
+   const x=o.ax+dx,y=o.ay+dy
+   if(roamingTile(x,y,false))return {x,y}
+  }
+  return {x:o.ax,y:o.ay}
+ }
+ // Follow the outside of the walls. Route finding rejects every town tile.
+ const ring=[[0,-14],[10,-14],[14,-10],[14,0],[14,10],[10,14],[0,14],[-10,14],[-14,10],[-14,0],[-14,-10],[-10,-14]]
+ function watchTown(o,h,town,dt){
+  if(h.town!==town.name){
+   h.town=town.name
+   h.corner=ring.reduce((best,[x,y],i)=>dist(h.x-town.x-x,h.y-town.y-y)<dist(h.x-town.x-ring[best][0],h.y-town.y-ring[best][1])?i:best,0)
+   if(dist(h.x-town.x,h.y-town.y)>28){
+    // A fast travel destination may be thousands of tiles away.
+    for(const [x,y] of ring)if(roamingTile(town.x+x,town.y+y,false)){
+     h.x=h.toX=town.x+x;h.y=h.toY=town.y+y;break
+    }
+   }
+  }
+  if(dist(h.x-h.toX,h.y-h.toY)<.001){
+   const [a,b]=ring[h.corner]
+   const next=routeTo({...o,toX:h.toX,toY:h.toY},(x,y)=>dist(x-town.x-a,y-town.y-b)<=1.5,650)?.pop()
+   if(!next){h.corner=(h.corner+1)%ring.length;h.walking=false;return}
+   h.toX=next.x;h.toY=next.y
+  }
+  const dx=h.toX-h.x,dy=h.toY-h.y,f=Math.min(1,dt*3.4/dist(dx,dy))
+  h.x+=dx*f;h.y+=dy*f;h.walking=true
+  if(dx)h.dir=Math.sign(dx)
+ }
+ function nestArt(g,x,y,empty){
+  c=g;shadow(x,y,13,5)
+  oval(x,y-2,12,6,'#563a2b');oval(x,y-3,11,5,'#cd924d');oval(x,y-4,9,3,'#704331')
+  if(!empty)for(const dx of [-4,4]){
+   oval(x+dx,y-7,4,6,ink);oval(x+dx,y-7,3,5,'#fff3c8')
+   oval(x+dx+1,y-6,1,2,dx>0?'#9f70b0':'#57babb');r(x+dx-2,y-10,2,2,'white')
+  }
+  for(let j=0;j<6;j++)line(x-11+3*j,y-3+j%2,x-6+3*j,y+1-j%2,j%2?'#edbd68':'#ae6637',2)
+ }
+ function robNest(o){
+  if(!o||o.empty||claimPending)return
+  if(advSave.bag.wildEgg>=999)return message('No caben más huevos.')
+  const take=n=>{
+   if(![1,2].includes(n))return
+   const count=Math.min(n,999-advSave.bag.wildEgg)
+   advSave.bag.wildEgg+=count
+   advSave.nestLoot[spawnKey(o)]=advSave.worldMs+AlbaCycle.day
+   AlbaCycle.sync(advSave);persistAdventure()
+   hitDelay=Math.max(hitDelay,.75);albaSound.cue('find')
+   message('¡Huevo silvestre ×'+count+'! · ¡Huye!',2000)
+   nearNest=null
+  }
+  if(shared)return reserve('nest',o.ax,o.ay,take)
+  try{take(soloNests.claim(1,{kind:'nest',x:o.ax,y:o.ay},player))}
+  catch(error){message(error.message)}
+ }
  function patrol(o,time){
+  if(o.nest){
+   const post=o.post??=guardPost(o)
+   o.x=post.x;o.y=post.y;o.alert=0;o.walking=o.hunting=o.angry=o.watching=false
+   return
+  }
   if(!o.trail){
    const path=[{x:o.ax,y:o.ay}]
    let x=o.ax,y=o.ay
@@ -684,21 +838,26 @@ const valley=(()=>{
   chunks.clear();passages.clear();travelers.clear();radarX=Infinity
   localWild=[];near=null;setPursuit(false)
  }
- function makeWorld(creating){
-  const state={cuts:{},hidden:{},hunts:{}},cache=new Map()
+ function makeWorld(creating,solo=false){
+  const state={origin:solo?0:Date.now()-advSave.worldMs,looted:{},cuts:{},hidden:{},hunts:{}},cache=new Map()
   let last=0,offset=0,ready=creating
-  const now=()=>Date.now()+offset
+  const now=()=>solo?advSave.worldMs:Date.now()+offset
   const validKey=k=>/^-?\d{1,5},-?\d{1,5}$/.test(k)&&k.split(',').every(n=>+n>=-HALF&&+n<HALF)
   let imported=0
-  if(creating)for(const [key,t] of Object.entries(advSave.timber)){
+  if(creating)for(const [key,t] of Object.entries(advSave.nestLoot||{})){
+   if(validKey(key)&&Number.isFinite(t)&&t>advSave.worldMs)state.looted[key]=state.origin+t
+  }
+  if(creating&&!solo)for(const [key,t] of Object.entries(advSave.timber)){
    if(imported>=900)break
-   if(Number.isFinite(t)&&t>Date.now()&&validKey(key)){state.cuts[key]=t;imported++}
+   if(Number.isFinite(t)&&t>advSave.worldMs&&validKey(key)){state.cuts[key]=state.origin+t;imported++}
   }
   function receive(packet){
    if(!packet?.cuts||!packet.hidden||!packet.hunts)return
    if(![packet.cuts,packet.hidden,packet.hunts].every(rows=>typeof rows==='object'&&!Array.isArray(rows)&&Object.keys(rows).every(validKey)))return
    if(!Object.values(packet.cuts).every(Number.isFinite)||!Object.values(packet.hidden).every(h=>Number.isFinite(h?.until)))return
    if(!Object.values(packet.hunts).every(h=>h&&['x','y','toX','toY','start','seat','dir'].every(k=>Number.isFinite(h[k]))))return
+   if(Number.isFinite(packet.origin))state.origin=packet.origin
+   if(packet.looted&&Object.keys(packet.looted).every(validKey)&&Object.values(packet.looted).every(Number.isFinite))state.looted=packet.looted
    const old=state.cuts
    Object.assign(state,{cuts:packet.cuts,hidden:packet.hidden,hunts:packet.hunts})
    ready=true
@@ -717,23 +876,48 @@ const valley=(()=>{
   function locate(x,y){
    return group(floor(x/B),floor(y/B)).find(o=>o.ax===x&&o.ay===y)||ruins.find(p=>p.x===x&&p.y===y)?.guard
   }
-  function claim(seat,cmd,point){
+  function claim(seat,cmd,point,arena,players){
    const {x,y}=cmd,key=x+','+y,t=now()
-   if(!point||point.away||!['tree','encounter'].includes(cmd.kind)||![x,y].every(n=>Number.isInteger(n)&&n>=-HALF&&n<HALF))throw Error('Posición inválida.')
+   if(!point||point.away||!['tree','encounter','nest'].includes(cmd.kind)||![x,y].every(n=>Number.isInteger(n)&&n>=-HALF&&n<HALF))throw Error('Posición inválida.')
    const distance=(a,b)=>dist(point.x-a,point.y-b)
    if(cmd.kind==='tree'){
     if(distance(x,y)>2.5||inside(x,y)||!trees.has(naturalTile(x,y).object))throw Error('Acércate al árbol.')
     if(state.cuts[key]>t)throw Error('Ya se ha cortado ese árbol.')
     if(Object.keys(state.cuts).length>=900||JSON.stringify(state).length>30000)throw Error('Espera a que vuelvan a crecer los árboles.')
-    state.cuts[key]=t+600000;refreshTree(x,y)
+    state.cuts[key]=t+AlbaCycle.day;refreshTree(x,y)
    }else{
     const o=locate(x,y),hunt=state.hunts[key]
+    const waiting=state.hidden[key]
+    if(o&&cmd.kind==='encounter'&&waiting?.joinUntil>t&&waiting.seat!==seat&&arena){
+     if(distance(waiting.x,waiting.y)>2.75||inTown(point.x,point.y)||players[waiting.seat]?.away)throw Error('Acércate al Pokémon.')
+     arena.joinWild(waiting.seat,seat,o,key)
+     delete waiting.joinUntil
+     waiting.ally=seat
+     return 'pair'
+    }
     if(!o||state.hidden[key]?.until>t)throw Error('Ese Pokémon ya está en combate.')
+    if(o.nightOnly&&!isNight(t-state.origin))throw Error('Ha amanecido.')
+    if(cmd.kind==='nest'){
+     if(!o.nest||distance(x,y)>1.85||inTown(point.x,point.y))throw Error('Acércate al nido.')
+     if(state.looted[key]>t)throw Error('El nido está vacío.')
+     if(hunt&&hunt.seat!==seat)throw Error('Otro jugador ha alertado al guardián.')
+     const elapsed=hunt?t-hunt.start:0
+     if(elapsed>=3000)throw Error('¡Demasiado tarde!')
+     if(JSON.stringify(state).length>32000)throw Error('Espera a que terminen otros encuentros.')
+     const post=guardPost(o)
+     state.looted[key]=t+AlbaCycle.day
+     state.hunts[key]={seat,x:post.x,y:post.y,toX:post.x,toY:post.y,start:t-3000,dir:1,angry:true}
+     return elapsed<1500?2:1
+    }
     if(!o.guardian&&!hunt)patrol(o,t)
-    if(distance(hunt?.x??o.x,hunt?.y??o.y)>5)throw Error('Acércate al Pokémon.')
+    if(distance(hunt?.x??o.x,hunt?.y??o.y)>2.75||inTown(point.x,point.y))throw Error('Acércate al Pokémon.')
     if(JSON.stringify(state).length>32000)throw Error('Espera a que terminen otros encuentros.')
     state.hidden[key]={seat,until:t+30000}
+    if(arena&&Object.keys(players).length>1){
+     Object.assign(state.hidden[key],{joinUntil:t+3000,x:hunt?.x??o.x,y:hunt?.y??o.y})
+    }
     delete state.hunts[key]
+    return state.hidden[key].joinUntil?'wait':'solo'
    }
   }
   function tick(players){
@@ -741,6 +925,7 @@ const valley=(()=>{
    if(dt<.11)return
    last=t
    const people=Object.values(players)
+   for(const [key,until] of Object.entries(state.looted))if(t>=until)delete state.looted[key]
    for(const [key,until] of Object.entries(state.cuts)){
     if(until>t)continue
     const [x,y]=key.split(',').map(Number)
@@ -748,7 +933,8 @@ const valley=(()=>{
     delete state.cuts[key];refreshTree(x,y)
    }
    for(const [key,h] of Object.entries(state.hidden)){
-    if(players[h.seat]?.fighting===key&&h.until<t+15000)h.until=t+30000
+    if(h.joinUntil&&(!players[h.seat]||t>=h.joinUntil))delete h.joinUntil
+    if((players[h.seat]?.fighting===key||players[h.ally]?.fighting===key)&&h.until<t+15000)h.until=t+30000
     if(h.until<=t)delete state.hidden[key]
    }
    const candidates=new Map()
@@ -756,29 +942,44 @@ const valley=(()=>{
     if(p.away||inTown(p.x,p.y))continue
     for(let i=floor((p.x-10)/B);i<=floor((p.x+10)/B);i++)
      for(let j=floor((p.y-10)/B);j<=floor((p.y+10)/B);j++)
-      for(const o of group(i,j))if(o.danger)candidates.set(spawnKey(o),o)
+      for(const o of group(i,j))if(o.danger&&(!solo||o.nest)&&(!o.nightOnly||isNight(t-state.origin)))candidates.set(spawnKey(o),o)
    }
    for(const key of Object.keys(state.hunts))candidates.set(key,locate(...key.split(',').map(Number)))
    for(const [key,o] of candidates){
-    if(!o||state.hidden[key])continue
+    if(!o||state.hidden[key]||o.nightOnly&&!isNight(t-state.origin)){delete state.hunts[key];continue}
     let hunt=state.hunts[key]
     if(!hunt){
      patrol(o,t)
      const seat=Object.keys(players).find(i=>{
       const p=players[i]
-      return !p.away&&!inTown(p.x,p.y)&&dist(o.x-p.x,o.y-p.y)<=5.5&&afloat(p.x,p.y)===o.water
+      return !p.away&&!inTown(p.x,p.y)&&dist((o.nest?o.ax:o.x)-p.x,(o.nest?o.ay:o.y)-p.y)<=5.5&&afloat(p.x,p.y)===o.water
      })
      if(!seat)continue
      const x=round(o.x),y=round(o.y)
      hunt=state.hunts[key]={seat:+seat,x,y,toX:x,toY:y,start:t,dir:o.dir}
     }
     const target=players[hunt.seat],running=t-hunt.start>=3000
-    if(!target||target.away||inTown(target.x,target.y)||afloat(target.x,target.y)!==o.water||
-       dist(hunt.x-target.x,hunt.y-target.y)>(running?10:6.5)){
+    if(hunt.angry&&target){
+     const town=settlements.find(p=>abs(round(target.x)-p.x)<=12&&abs(round(target.y)-p.y)<=12)
+     if(hunt.watchUntil&&t>=hunt.watchUntil){delete state.hunts[key];continue}
+     if(town){
+      hunt.watchUntil??=t+watchDuration
+      hunt.watching=true
+      watchTown(o,hunt,town,dt)
+      continue
+     }
+     if(hunt.watching&&dist(hunt.x-target.x,hunt.y-target.y)>10){
+      const home=settlements.find(p=>p.name===hunt.town)
+      if(home){watchTown(o,hunt,home,dt);continue}
+     }
+     hunt.watching=false
+    }
+    if(!target||target.away&&!hunt.angry||inTown(target.x,target.y)||afloat(target.x,target.y)!==o.water||
+       dist(hunt.x-target.x,hunt.y-target.y)>(hunt.angry?24:running?10:6.5)){
      delete state.hunts[key];continue
     }
     if(running){
-     Object.assign(o,hunt,{hunting:true,wait:0,walking:false})
+     Object.assign(o,hunt,{angry:!!hunt.angry,hunting:true,wait:0,walking:false})
      advance(o,dt,target)
      for(const k of ['x','y','toX','toY','dir','walking'])hunt[k]=o[k]
     }
@@ -786,17 +987,32 @@ const valley=(()=>{
   }
   function place(o,seat){
    const key=spawnKey(o)
-   if(!ready||state.hidden[key])return false
+   const waiting=state.hidden[key]
+   o.joinable=!!waiting?.joinUntil&&waiting.seat!==seat
+   if(o.joinable){
+    Object.assign(o,{x:waiting.x,y:waiting.y,alert:0,hunting:false,walking:false})
+    return true
+   }
+   if(!ready||waiting)return false
    const hunt=state.hunts[key],time=now()
    if(!hunt){patrol(o,time);return true}
    const t=performance.now(),f=1-Math.exp(-Math.max(0,t-(o.drawAt||0))/65)
+   if(hunt.watching||o.watching||dist(o.x-hunt.x,o.y-hunt.y)>5){o.x=hunt.x;o.y=hunt.y}
+   o.angry=!!hunt.angry;o.watching=!!hunt.watching
    o.drawAt=t;o.x+=(hunt.x-o.x)*f;o.y+=(hunt.y-o.y)*f
    o.walking=hunt.walking;o.dir=hunt.dir
-   o.alert=hunt.seat===seat?Math.max(.001,(time-hunt.start)/1000):0
+   o.alert=hunt.seat===seat&&!hunt.watching?Math.max(.001,(time-hunt.start)/1000):0
    o.hunting=o.alert>=3
    return true
   }
-  const api={state,receive,claim,tick,place,clock:n=>offset=n,
+  const api={state,receive,claim,tick,place,time:()=>Math.max(0,now()-state.origin),clock:n=>{
+    if(creating){
+     state.origin+=n-offset
+     for(const key of Object.keys(state.looted))state.looted[key]+=n-offset
+     for(const key of Object.keys(state.cuts))state.cuts[key]+=n-offset
+    }
+    offset=n
+   },
    get ready(){return ready},get hunts(){return Object.entries(state.hunts).map(([k,h])=>{
     const o=locate(...k.split(',').map(Number))
     return o&&{...o,x:h.x,y:h.y}
@@ -804,11 +1020,16 @@ const valley=(()=>{
   return api
  }
  function residents(bx,by){
-  const group=[]
-  for(let i=0;i<4;i++)for(let j=0;j<9;j++){
-   const x=bx*B+(i%2)*8+floor(hash(bx,by,j*8+i+32)*8)
-   const y=by*B+floor(i/2)*8+floor(hash(by,bx,j*8+i+65)*8)
-   if(central(x,y)||landmark(x,y))continue
+  const group=(nestsByBlock.get(bx+by*SIZE)||[]).map(({x,y,species})=>({
+   x,y,ax:x,ay:y,toX:x,toY:y,dir:1,k:'wild',species,lv:45+floor(12*hash(x,y,411)),
+   habitat:trips[biome(x,y)],water:false,danger:true,nest:true,alert:0,wait:0
+  }))
+  // A fifth, nocturnal candidate leaves the four daytime slots unchanged.
+  const extra=hash(bx,by,977)<.42
+  for(let i=0;i<(extra?5:4);i++)for(let j=0;j<9;j++){
+   const x=bx*B+(i%2)*8+floor(hash(bx,by,j*8+i+32)*(i===4?B:8))
+   const y=by*B+(i===4?0:floor(i/2)*8)+floor(hash(by,bx,j*8+i+65)*(i===4?B:8))
+   if(central(x,y)||landmark(x,y)||group.some(o=>o.ax===x&&o.ay===y))continue
    const tile=naturalTile(x,y)
    if(tile.solid&&!tile.water)continue
    if(hash(bx,by,932+i)<.20)break
@@ -817,14 +1038,17 @@ const valley=(()=>{
    const bonus=floor(Math.max(0,distance-35)**.65*.32)
    let lv=Math.min(100,t.lv[0]+floor(rng()*(1+t.lv[1]-t.lv[0]))+bonus)
    let species=wildSpeciesAt(pool,lv,rng,water)
-   if(distance>32&&rng()<.08){
+   if(i===4&&distance<=32)break
+   if(i===4||distance>32&&rng()<.08){
     const alphas=water?alphaPools.water:alphaPools[pool]||alphaPools.other
-    const pursuer=alphas[floor(rng()*alphas.length)]
+    const pool65=i===4?alphas.filter(id=>!nestSpecies.has(id)):alphas
+    const pursuer=pool65[floor(rng()*pool65.length)]
     const elite=clamp(lv+12,32,100)
     if(allowWildStage(pursuer,elite,rng)){species=pursuer;lv=elite}
+    else if(i===4)break
    }
    group.push({x,y,ax:x,ay:y,toX:x,toY:y,dir:1,k:'wild',species,lv,habitat:t,water,
-               danger:PURSUERS.has(species),alert:0,wait:rng()*.7})
+               nest:nestSpecies.has(species),nightOnly:i===4,danger:PURSUERS.has(species)||nestSpecies.has(species),alert:0,wait:rng()*.7})
    break
   }
   return group
@@ -887,7 +1111,7 @@ const valley=(()=>{
    dx=o.toX-o.x;dy=o.toY-o.y;d=dist(dx,dy)
   }
   if(d){
-   const speed=o.leaving?4:o.hunting?pursuitSpeed:1.65,step=Math.min(1,dt*speed/d)
+   const speed=o.leaving?4:o.hunting?pursuitSpeed*(o.angry?1.04:1):1.65,step=Math.min(1,dt*speed/d)
    if(dx)o.dir=Math.sign(dx)
    o.x+=dx*step;o.y+=dy*step;o.walking=true
    // Carry unused movement across tile boundaries, even on slower screens.
@@ -915,23 +1139,37 @@ const valley=(()=>{
   const x=player.x,y=CFG.firstPerson?player.y:cameraY(),w=CFG.firstPerson?17:viewportW/(ratio*T*2),h=CFG.firstPerson?17:viewportH/(ratio*T*2)
   const visible=(a,b)=>abs(a-x)<=w+.8&&b>=y-h-.4&&b<=y+h+1.8
   const now=performance.now(),safe=inTown(player.x,player.y),boat=afloat(player.x,player.y)
+  const simulation=shared||soloNests
+  if(!shared)simulation.tick({1:player})
+  const night=isNight(simulation.time())
+  nearNest=null;localNests=[]
   const active=new Set(shared?[]:travelers),seen=[]
   localWild=[];near=null
   hitDelay=Math.max(0,hitDelay-dt)
   for(let i=floor((x-w-5)/B);i<=floor((x+w+5)/B);i++){
    for(let j=floor((y-h-5)/B);j<=floor((y+h+6)/B);j++){
     if(i< -HALF/B||j< -HALF/B||i>=HALF/B||j>=HALF/B)continue
-    for(const o of chunk(i,j).wild)active.add(o)
+    for(const o of chunk(i,j).wild){
+     if(o.nightOnly&&!night)continue
+     if(o.nest){
+      const nest={k:'nest',ax:o.ax,ay:o.ay,x:o.ax,y:o.ay,empty:!!simulation.state.looted[spawnKey(o)]||advSave.nestLoot?.[spawnKey(o)]>advSave.worldMs}
+      localNests.push(nest)
+      const h=simulation.state.hunts[spawnKey(o)]
+      if(!nest.empty&&!safe&&gap(nest)<=1.65&&!simulation.state.hidden[spawnKey(o)]&&(!h||simulation.time()+simulation.state.origin-h.start<3000))nearNest=nest
+     }
+     active.add(o)
+    }
    }
   }
   let alert=null
-  if(shared){
+  {
    const present=new Set([...active].map(spawnKey))
-   for(const o of shared.hunts)if(!present.has(spawnKey(o))&&visible(o.x,o.y))active.add({...o})
+   for(const o of simulation.hunts)if(!present.has(spawnKey(o))&&visible(o.x,o.y))active.add({...o})
   }
   for(const o of active){
-   if(shared){
-    if(!shared.place(o,membership?.id))continue
+   if(o.nightOnly&&!night){travelers.delete(o);o.alert=0;o.hunting=false;continue}
+   if(shared||o.nest){
+    if(!simulation.place(o,membership?.id||1))continue
     if(o.alert&&(!alert||o.hunting&&!alert.hunting||o.hunting===alert.hunting&&gap(o)<gap(alert)))alert=o
    }else{
    if(o.hideUntil>now)continue
@@ -965,10 +1203,11 @@ const valley=(()=>{
     }
    }
    // Stay focused during the warning instead of wandering out of range.
-   if(!o.alert||o.hunting)advance(o,dt)
+   if(!o.alert&&o.encounter&&!o.leaving)o.walking=false
+   else if(!o.alert||o.hunting)advance(o,dt)
    else o.walking=false
    }
-   if(o.hunting&&gap(o)<=1.15&&!hitDelay){
+   if(!safe&&o.hunting&&gap(o)<=1.15&&!hitDelay){
     hitDelay=1.6;advSave.regenIn=5
     albaSound.cue('hit')
     if(!reducedFX())$('danger50').animate([{opacity:1},{opacity:.4}],{duration:410})
@@ -981,8 +1220,12 @@ const valley=(()=>{
    if(!o.leaving&&visible(o.x,o.y))seen.push(o)
    if(canReach(o)&&(!near||(o.hunting&&!near.hunting)||!!o.hunting===!!near.hunting&&gap(o)<gap(near)))near=o
   }
+  wildlifeEncounters(localWild,simulation)
   for(const {guard} of ruins){
-   if(!visible(guard.x,guard.y)||cleared(guard.guardian)||shared?.state.hidden[spawnKey(guard)])continue
+   if(!visible(guard.x,guard.y)||cleared(guard.guardian))continue
+   const pendingGuard=shared?.state.hidden[spawnKey(guard)]
+   guard.joinable=!!pendingGuard?.joinUntil&&pendingGuard.seat!==membership?.id
+   if(pendingGuard&&!guard.joinable)continue
    localWild.push(guard)
    if(canReach(guard))near=guard
   }
@@ -990,9 +1233,17 @@ const valley=(()=>{
   const alarm=$('alarm47')
   alarm.hidden=!alert
   if(alert){
-   const name='Alfa '+D[alert.species-1][0]
+   const name=(alert.angry?'Guardián furioso · ':alert.nest?'Guardián · ':'Alfa ')+D[alert.species-1][0]
    const text=alert.hunting?'¡'+name+' te persigue!':name+' te observa · '+Math.ceil(3-alert.alert)+' s'
    if(alarm.textContent!==text)alarm.textContent=text
+  }else if(safe){
+   const watch=Object.values(simulation.state.hunts).find(h=>h.watching&&h.seat===(membership?.id||1))
+   if(watch){
+    alarm.hidden=false
+    const seconds=Math.max(0,Math.ceil((watch.watchUntil-simulation.time()-simulation.state.origin)/1000))
+    const label='Guardián fuera del pueblo · '+floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    if(alarm.textContent!==label)alarm.textContent=label
+   }
   }
   // Keep the most relevant creatures. Surplus animals walk past the edge before despawning.
   const cap=clamp(round(w*h/22.5),3,7)
@@ -1001,23 +1252,87 @@ const valley=(()=>{
    let extra=seen.length-cap
    for(const o of seen){
     if(extra<=0)break
-    if(o===near||o.alert||o.danger&&gap(o)<7||o.retry>now)continue
+    if(o.nest||o===near||o.alert||o.danger&&gap(o)<7||o.retry>now)continue
     const path=routeTo(o,(a,b)=>!visible(a,b),700)
     if(!path){o.retry=now+3000;continue}
     o.leaving=true;o.route=path;travelers.add(o);extra--
    }
   }
  }
+ // Use the same clock and spawn order for both observers, without extra room writes.
+ function wildlifeEncounters(animals,simulation){
+  const time=simulation.time(),slot=floor(time/9000)
+  const available=[]
+  for(const o of animals){
+   o.encounter=null
+   if(!o.joinable&&!o.nest&&!o.guardian&&!o.leaving&&!o.alert&&!simulation.state.hunts[spawnKey(o)])available.push(o)
+  }
+  available.sort((a,b)=>Number(b.danger)-Number(a.danger)||a.ay-b.ay||a.ax-b.ax)
+  for(let i=0;i<available.length;i++){
+   const a=available[i]
+   if(a.encounter||hash(a.ax,a.ay,slot+621)>(a.danger ? .66 : .48))continue
+   const elapsed=time-slot*9000-5000*hash(a.ay,a.ax,slot+103)
+   if(elapsed<0||elapsed>=3600)continue
+   let other=null,best=a.danger?4.2:3.2
+   for(let j=i+1;j<available.length;j++){
+    const b=available[j]
+    if(b.encounter||b.water!==a.water||abs(b.x-a.x)>best||abs(b.y-a.y)>best)continue
+    const d=dist(b.x-a.x,b.y-a.y)
+    if(d>=best||d<.6)continue
+    let clear=true
+    for(let k=1;k<d*2;k++){
+     const f=k/(d*2)
+     if(!roamingTile(round(a.x+(b.x-a.x)*f),round(a.y+(b.y-a.y)*f),a.water)){clear=false;break}
+    }
+    if(clear){other=b;best=d}
+   }
+   if(!other)continue
+   const kind=a.danger?'duel':hash(a.ax,a.ay,slot+412)<.5?'song':'play'
+   a.encounter={kind,elapsed,partner:{x:other.x,y:other.y},second:false}
+   other.encounter={kind,elapsed,partner:{x:a.x,y:a.y},second:true}
+  }
+ }
+ function encounterPose(o){
+  const {kind,elapsed,partner,second}=o.encounter
+  const dx=partner.x-o.x,dy=partner.y-o.y,d=dist(dx,dy)
+  const turn=floor(elapsed/900),beat=elapsed%900,attacks=(turn%2===0)!==second
+  const duel=kind==='duel',still=reducedFX()
+  const leap=still?0:sin(Math.PI*clamp((beat-100)/540,0,1))
+  const hit=duel&&!attacks&&beat>=350&&beat<565
+  const push=duel?(attacks?Math.max(0,d*T-14)*.78*leap:hit?-3:0):0
+  return {dir:dx<0?-1:1,x:still?0:round(dx/d*push),y:still?0:round(dy/d*push-(attacks?leap*(duel?5:7):0)),hit,kind,attacks}
+ }
  function drawResident(g,o,x,y,tick){
   if(!wildAtlas.naturalWidth)return
   const id=o.species-1,[l,t,right,bottom]=battleBounds[0][id]||[0,0,64,64]
   const w=right-l,h=bottom-t
   const size=clamp((o.danger?27:22)/Math.max(w,h),.37,.68)
+  const pose=o.encounter?encounterPose(o):null
+  if(pose){x+=pose.x;y+=pose.y}
   c=g;shadow(x,y,8,3)
-  g.save();g.translate(x,y-(o.walking?round(2*abs(sin(tick*3))):0));g.scale(-o.dir,1)
+  g.save();g.translate(x,y-(o.walking&&!pose?round(2*abs(sin(tick*3))):0));g.scale(-(pose?.dir||o.dir),1)
   g.drawImage(wildAtlas,id%20*64+l,floor(id/20)*64+t,w,h,round(-w*size/2),-round(h*size),round(w*size),round(h*size))
   if(o.water){r(-8,-1,17,2,'#e8fffd');r(-6,1,11,1,'#62c5ce')}
-  if(o.guardian){
+  if(pose){
+   const top=-round(h*size)-10
+   if(pose.hit){
+    for(let i=-6;i<=6;i++){
+     r(i,top+i,2,2,gold);r(-i,top+i,2,2,gold)
+    }
+    r(-2,top-2,6,6,light)
+   }else if(pose.kind==='duel'){
+    r(-5,top,10,3,ink);r(-4,top+1,8,1,'#ff734d')
+   }else if(pose.attacks){
+    const color=pose.kind==='song'?'#68f4ee':'#ff84a1'
+    oval(0,top,7,7,ink)
+    if(pose.kind==='song'){
+     r(0,top-4,2,7,color);r(1,top-4,3,2,color);r(-3,top+1,4,3,color)
+    }else{
+     r(-4,top-3,3,2,color);r(1,top-3,3,2,color)
+     for(let i=0;i<4;i++)r(-4+i,top-1+i,8-2*i,1,color)
+    }
+   }
+  }else if(o.guardian){
    const y=-round(h*size)-12
    r(-6,y+2,13,6,ink);r(-5,y+3,11,4,gold)
    for(const u of [-5,0,5])r(u-1,y,3,4,light)
@@ -1037,6 +1352,8 @@ const valley=(()=>{
  const poses=new Map()
  function explorer(g,x,y,actor,avatar,step){
   const boat=afloat(actor.x,actor.y)
+  const cycling=!boat&&(actor===player?advSave.bike:actor.bike)
+  if(cycling)y-=5
   c=g;shadow(x,y,boat?15:8,3)
   if(actor===player){
    if(boat)step=0
@@ -1048,6 +1365,15 @@ const valley=(()=>{
    }
    g.drawImage(poses.get(key),x-24,y-40-(boat?4:0))
   }else person(g,avatar,x,y-(boat?4:0),actor.dir,step,1)
+  if(cycling){
+   const side=actor.dir%2
+   for(const i of [-1,1]){
+    const u=x+i*(side?8:2)
+    oval(u,y+2,side?5:2,5,ink);oval(u,y+2,side?3:1,3,'#a1e4df')
+    line(u,y+2,x,y-4,'#f77642',2)
+   }
+   line(x-6,y-4,x+6,y-4,gold,2)
+  }
   if(boat){
    oval(x,y,14,5,'#a0f4f1');oval(x,y-2,13,5,ink);oval(x,y-3,12,4,'#bb673a');oval(x,y-5,11,3,'#ffc367')
    r(x-14,y-3,4,2,light);r(x+11,y-3,4,2,light)
@@ -1089,21 +1415,23 @@ const valley=(()=>{
     const a=x+i-34,b=y+j-34
     let col='#203749'
     if(a>=-HALF&&a<HALF&&b>=-HALF&&b<HALF){
-     const t=field(a,b)
-     col=t.water||inside(a,b)&&pool(a,b)?'#297fb2':rim(a,b)?'#b08e76':t.path?'#f7dc95':t.object==='tower'||t.object==='wall'?'#4d4452':t.solid?'#306343':colors[t.i][0]
+     const t=field(a,b),location=landmark(a,b)
+     col=location&&!location.town?mapColor(a,b):t.water||inside(a,b)&&pool(a,b)?'#297fb2':rim(a,b)?'#b08e76':t.path?'#f7dc95':t.object==='tower'||t.object==='wall'?'#4d4452':t.solid?'#306343':colors[t.i][0]
     }
     ug.fillStyle=col;ug.fillRect(i,j,1,1)
    }
   }
   rg.imageSmoothingEnabled=false;rg.drawImage(underlay,0,0,138,138)
+  $('guide64').hidden=!advSave.pins.length
   function dot(q,color,r){
    const u=69+2*(q.x-player.x),v=69+2*(q.y-player.y)
    rg.fillStyle='#123340';rg.fillRect(round(u)-r-1,round(v)-r-1,r*2+2,r*2+2)
    rg.fillStyle=color;rg.fillRect(round(u)-r,round(v)-r,r*2,r*2)
   }
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
-  for(const site of sites)if(!cleared(site.key))dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',chest:'#db9bff'})[site.kind],3)
+  for(const site of visibleSites)if(site.kind!=='chest')dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',chest:'#db9bff'})[site.kind],3)
   drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
+  guide()
  }
  const arrowColors=['#ff514d','#37d5ff','#d392ff','#ffcc34','#53ee8c','#ff86c4']
  function heading(q){
@@ -1232,12 +1560,13 @@ const valley=(()=>{
    const p=destination.at(-1)
    g.strokeStyle='#fffdd7';g.lineWidth=2;g.strokeRect(p.x*T-6,p.y*T-6,12,12)
   }
-  if(!model)all.push(...localWild,...partyActors())
+  if(!model)all.push(...localNests,...localWild,...partyActors())
   if(!model)all.push({x:player.x,y:player.y,k:'player'})
   all.sort((a,b)=>a.y-b.y||a.x-b.x)
   for(const o of all){
    const x=o.k==='peer'?o.x*T:round(o.x*T),y=o.k==='peer'?o.y*T:round(o.y*T)
-   if(o.k==='wild'){
+   if(o.k==='nest')nestArt(g,x,y,o.empty)
+   else if(o.k==='wild'){
     drawResident(g,o,x,y,tick)
    }else if(o.k==='player'){
     // Anchor the player in screen pixels instead of rounding their world position.
@@ -1339,7 +1668,7 @@ const valley=(()=>{
  }
  $('first54').onchange=e=>setFirst(e.target.checked)
  function setFirst(enabled){
-  CFG.firstPerson=enabled
+  tilt64=0;CFG.firstPerson=enabled
   angleControls();saveCfg()
   if(!panel.classList.contains('on')||!player)return
   yaw=(2-player.dir)*Math.PI/2
@@ -1353,9 +1682,9 @@ const valley=(()=>{
   if(!rear&&(lens.width!==w||lens.height!==h)){lens.width=w;lens.height=h}
   const angle=rear?heading(player)+Math.PI:yaw
   const g=rear?rg:lg,co=cos(angle),si=sin(angle),px=player.x,py=player.y
-  const horizon=round(h*.41),f=Math.max(w,h)/(2*Math.tan((rear?94:CFG.fov)*Math.PI/360))
+  const horizon=round(h*(.41+(rear?0:tilt64))),f=Math.max(w,h)/(2*Math.tan((rear?94:CFG.fov)*Math.PI/360))
   const tick=reducedFX()?0:time*.003,eye=1.17
-  const far=rear?15:26,key=[w,h,f,angle].join(),skyLayer=rear?rearSky:backdrop
+  const far=rear?15:26,key=[w,h,f,angle,horizon].join(),skyLayer=rear?rearSky:backdrop
   if((rear?rearKey:skyKey)!==key){
    if(rear)rearKey=key
    else skyKey=key
@@ -1410,6 +1739,7 @@ const valley=(()=>{
   const fog=g.createLinearGradient(0,horizon,0,horizon+eye*f/4)
   fog.addColorStop(0,'#c5ded5');fog.addColorStop(.14,'#c5ded5');fog.addColorStop(1,'#c5ded500')
   g.fillStyle=fog;g.fillRect(0,horizon,w,h-horizon)
+  for(const o of localNests)project(o)
   for(const o of localWild)project(o)
   for(const o of partyActors())project(o)
   visible.sort((a,b)=>b.z-a.z)
@@ -1422,7 +1752,8 @@ const valley=(()=>{
    g.save()
    g.globalAlpha=clamp((far-z)/(rear?5:15),0,1)
    g.translate(round(x),round(y));g.scale(scale,scale)
-   if(o.k==='wild')drawResident(g,o,0,0,tick)
+   if(o.k==='nest')nestArt(g,0,0,o.empty)
+   else if(o.k==='wild')drawResident(g,o,0,0,tick)
    else if(o.k==='peer')explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0)
    else if(trees.has(o.k))g.drawImage(tallTree(o),-24,-104)
    else{
@@ -1472,7 +1803,7 @@ const valley=(()=>{
   radarX=Infinity
  }
  function regrow(){
-  const now=Date.now()
+  const now=advSave.worldMs
   for(const [key,until] of Object.entries(advSave.timber)){
    if(until>now)continue
    const [x,y]=key.split(',').map(Number)
@@ -1497,8 +1828,8 @@ const valley=(()=>{
   if(claimPending||queued)return
   claimPending=true
   const save=advSave
-  queued={op:'claim',kind,x,y,done(){
-   if(advSave===save&&panel.classList.contains('on')&&!modal)done()
+  queued={op:'claim',kind,x,y,done(reward){
+   if(advSave===save&&panel.classList.contains('on')&&!modal)done(reward)
   }}
   if(!pending){clearTimeout(timer);sync()}
  }
@@ -1508,7 +1839,7 @@ const valley=(()=>{
   if(!n)return message('No cabe más madera en la mochila.')
   if(shared&&!granted)return reserve('tree',x,y,()=>harvest({x,y},true))
   bag.wood+=n
-  advSave.timber[x+','+y]=Date.now()+600000
+  advSave.timber[x+','+y]=advSave.worldMs+AlbaCycle.day
   const xp=awardPlayer('cut',5)
   refreshTree(x,y);persistAdventure();albaSound.cue('find')
   message('Corte · Madera ×'+n+' · +'+xp+' EXP')
@@ -1528,6 +1859,7 @@ const valley=(()=>{
   return {x:p.x,y:p.y,yaw:p.yaw,dir:[0,1,2,3].includes(p.dir)?p.dir:0}
  }
  function reset(){
+  releaseMouse()
   $('endurance54').hidden=true;keys.clear();look=null;yawDelta=0;releaseStick();destination=[];intent=null;frame=0
  }
  function message(text,ms=2500){
@@ -1537,13 +1869,14 @@ const valley=(()=>{
   hint.getAnimations().forEach(a=>a.cancel())
   if(!reducedFX())hint.animate([{opacity:0,translate:'0 -9px'},{opacity:1,translate:'0 0',offset:.08},{opacity:1,translate:'0 0',offset:.88},{opacity:0,translate:'0 -4px'}],ms)
  }
- function siteAt(x,y){return sites.find(o=>dist(x-o.x,y-o.y)<=2.55&&y>=o.y-.4)}
+ function siteAt(x,y){return nearbySites(x,y).find(o=>dist(x-o.x,y-o.y)<=2.55&&y>=o.y-.4)}
  function region(){return trips[biome(round(player.x),round(player.y))]}
  function treeTarget(){
   const tree=nearbyTree()
   return tree&&(!near||cut&&tree.d<gap(near))?tree:null
  }
  function controls(){
+  discover()
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
   const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
@@ -1557,7 +1890,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:nearNest?'Robar huevos · ¡Rápido!':treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.joinable?'Unirse 2 vs. 1 · ':near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -1581,8 +1914,9 @@ const valley=(()=>{
    const u=dx*cos(yaw)-dy*sin(yaw)
    dy=dx*sin(yaw)+dy*cos(yaw);dx=u
   }
-  const sprinting=(keys.has('Shift')||running)&&!tired
-  let speed=(sprinting?sprint:5.8)*dt
+  const cycling=advSave.bike&&!afloat(player.x,player.y)
+  const sprinting=!cycling&&(keys.has('Shift')||running)&&!tired
+  let speed=(cycling?14:sprinting?sprint:5.8)*dt
   if(destination.length){
    const p=destination[0]
    dx=p.x-player.x;dy=p.y-player.y
@@ -1618,14 +1952,22 @@ const valley=(()=>{
    if(!destination.length&&intent){const o=intent;intent=null;if(siteAt(player.x,player.y)===o)interact()}
   }
  }
+ let roomSample=0
+ function sampleRoom(){
+  if(!membership||!advSave)return
+  const t=performance.now()
+  if(roomSample&&!document.hidden)AlbaCycle.elapse(Math.max(0,t-roomSample))
+  roomSample=t
+ }
+ setInterval(sampleRoom,1000)
  function tick(time){
   if(!panel.classList.contains('on')){reset();return}
   raf=requestAnimationFrame(tick)
-  if(modal||editing||document.hidden||claimPending){prev=time;return}
+  if(modal||editing||document.hidden||claimPending){if(modal)releaseMouse();prev=time;return}
   const idle=!drag&&!look&&!yawDelta&&!keys.size&&!destination.length&&!visitors.length
   if(time<=prev||(idle&&time-prev<31))return
   const elapsed=time-prev,dt=Math.min(.06,elapsed*.001);prev=time
-  if(elapsed<2000&&AlbaCycle.advance(elapsed,!!membership,()=>{
+  if(AlbaCycle.advance(membership?0:elapsed,!!membership,()=>{
    reset();modal=$('birth56')
   }))return
   if(time>=nextGrowth){regrow();nextGrowth=time+5000}
@@ -1644,6 +1986,7 @@ const valley=(()=>{
  function open(){
   encounterKey=''
   if(worldSave!==advSave){
+   soloNests=null
    activeZone=candidate='';arrivalFx?.cancel();$('arrival54').hidden=true
    advSave.stamina=Number.isFinite(advSave.stamina)?clamp(advSave.stamina,0,100):100
    tired=advSave.stamina===0
@@ -1651,7 +1994,21 @@ const valley=(()=>{
   }
   AlbaCycle.enter()
   advSave.timber??={}
+  if(!advSave.timberDays){
+   for(const [key,expiry] of Object.entries(advSave.timber)){
+    const remaining=expiry-Date.now()
+    if(!(remaining>0))delete advSave.timber[key]
+    else advSave.timber[key]=advSave.worldMs+AlbaCycle.day-Math.max(0,600000-remaining)
+   }
+   advSave.timberDays=true
+  }
+  advSave.nestLoot??={}
+  for(const [key,end] of Object.entries(advSave.nestLoot))if(end<=advSave.worldMs)delete advSave.nestLoot[key]
+  soloNests??=makeWorld(true,true)
   advSave.ruinFlags??=[]
+  advSave.visited??=[0];if(!advSave.visited.includes(0))advSave.visited.push(0)
+  advSave.pins??=[]
+  $('bike64').setAttribute('aria-pressed',String(!!advSave.bike))
   refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
   poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)
   regrow()
@@ -1729,7 +2086,12 @@ const valley=(()=>{
   if(!canReach(chosen))return message('Acércate un poco más.')
   if(shared){
    if(!advSave.party.some(r=>makeStoryMon(r).hp>0))return message('Tu equipo necesita descansar.')
-   return reserve('encounter',chosen.ax,chosen.ay,()=>{
+   return reserve('encounter',chosen.ax,chosen.ay,status=>{
+    if(status==='wait'||status==='pair'){
+     waitingWild=chosen;claimPending=true
+     if(status==='wait')message('¡Un aliado puede unirse! · 3 s',3000)
+     return
+    }
     if(!modal&&panel.classList.contains('on')&&!encounterBusy)beginEncounter(chosen)
    })
   }
@@ -1742,7 +2104,10 @@ const valley=(()=>{
   forage(chosen)
   if(encounterBusy){
    if(shared)encounterKey=spawnKey(chosen)
-   else if(!chosen.guardian)withdraw(chosen,30000)
+   else if(chosen.nest){
+    delete soloNests.state.hunts[spawnKey(chosen)]
+    soloNests.state.hidden[spawnKey(chosen)]={seat:1,until:advSave.worldMs+30000}
+   }else if(!chosen.guardian)withdraw(chosen,30000)
    near=null;hitDelay=2
   }
  }
@@ -1832,6 +2197,7 @@ const valley=(()=>{
   if(claimPending)return
   const o=siteAt(player.x,player.y)
   if(!o){
+   if(nearNest)return robNest(nearNest)
    const tree=treeTarget()
    if(tree)return harvest(tree)
    if(near&&canReach(near))return search(near)
@@ -1839,7 +2205,12 @@ const valley=(()=>{
    return message('No hay nada al alcance.',1300)
   }
   reset();player.dir=2;persistAdventure()
-  if(o.kind==='chest')collect(o)
+  if(o.kind==='seal'){
+   if(cleared(o.key))return message('Cristal activado')
+   advSave.ruinFlags.push(o.key);persistAdventure();albaSound.cue('find')
+   const chest=nearbySites(o.x,o.y).find(s=>s.seals)
+   message(chest.seals.every(cleared)?'Los cristales abrieron el cofre':'Cristal activado · Falta uno')
+  }else if(o.kind==='chest')collect(o)
   else if(o.kind==='bank'||o.kind==='center')interior.enter(o.kind)
   else if(o.kind==='shop')openShop()
   else openAtlas()
@@ -1884,12 +2255,13 @@ const valley=(()=>{
   $('multi46').dataset.live=String(!!membership)
   $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
   $('code46').textContent=membership?'Sala '+membership.code+(membership.host?' · Anfitrión':''):''
-  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad todos la versión 63':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
+  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad todos la versión 65':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
  }
  function leave(){
   const old=membership
-  if(shared){shared=null;invalidateRoom()}
-  claimPending=false;encounterKey=''
+  sampleRoom();roomSample=0;AlbaCycle.setRoom(null)
+  if(shared){shared=null;soloNests=makeWorld(true,true);invalidateRoom()}
+  claimPending=false;waitingWild=null;encounterKey=''
   epoch++;clearTimeout(timer);membership=null;visitors=[];pending=false;queued=null;friends.clear()
   report()
   if(old)request('leave',old).catch(()=>{})
@@ -1910,7 +2282,7 @@ const valley=(()=>{
  }
  function locationPacket(){
   return {x:player.x,y:player.y,dir:player.dir,heading:heading(player),
-   away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
+   bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
  }
  let nextPacket=0
  async function request(action,session){
@@ -1945,10 +2317,13 @@ const valley=(()=>{
    if(stamp!==epoch)return
    const {id,code:roomId,token}=result
    membership={id,code:roomId,token,host:result.host}
-   if(result.world){shared=result.world;invalidateRoom()}
+   if(result.world){
+    shared=result.world;invalidateRoom()
+    roomSample=performance.now();AlbaCycle.setRoom(shared.time)
+   }
    if(cmd?.op==='claim'){
     claimPending=false
-    if(result.granted)cmd.done()
+    if(result.granted)cmd.done(result.reward)
     else message(result.warning||'Acción cancelada. Vuelve a intentarlo.')
    }
    if(result.changed){
@@ -1960,6 +2335,18 @@ const valley=(()=>{
    if(modal===$('atlas45')&&!scheduled){scheduled=true;requestAnimationFrame(paintMap)}
    report()
    if(result.spriteError)$('message46').textContent=result.spriteError
+   if(waitingWild){
+    const chosen=waitingWild,key=spawnKey(chosen),hold=shared?.state.hidden[key]
+    if(result.changed||!hold?.joinUntil||result.game?.fieldKey===key){
+     waitingWild=null;claimPending=false
+     if(result.game?.fieldKey===key){
+      encounterKey=key
+      $('multi46').click()
+     }else if(!result.changed&&!hold?.ally&&hold?.seat===id&&!modal&&!encounterBusy)beginEncounter(chosen)
+     else message('Encuentro cancelado.')
+    }
+   }
+   if(result.game?.fieldKey&&result.game.phase==='end')encounterKey=''
    friends.update({...result,peers:visitors},!!cmd)
    timer=setTimeout(()=>sync(),queued?0:document.hidden?5000:280)
   }catch(error){
@@ -2055,6 +2442,13 @@ const valley=(()=>{
  }
  const actions={cancel46:cancelAction,speed45:()=>{running=!running;$('speed45').setAttribute('aria-pressed',String(running))},use45:interact}
  for(const el of parts){
+  let interaction=null
+  el.onpointerup=e=>{
+   if(interaction!==e.pointerId)return
+   interaction=null
+   if(!modal&&!editing&&panel.classList.contains('on')&&el.contains(document.elementFromPoint(e.clientX,e.clientY)))interact()
+  }
+  el.onpointercancel=()=>{interaction=null}
   el.onpointerdown=e=>{
    if(e.button!==0||modal)return
    e.preventDefault()
@@ -2064,6 +2458,9 @@ const valley=(()=>{
     el.setPointerCapture(e.pointerId)
     moving={el,id:e.pointerId,x:e.clientX-bounds.left-bounds.width/2,y:e.clientY-bounds.top-bounds.height/2}
     return
+   }
+   if(el.id==='use45'){
+    interaction=e.pointerId;el.setPointerCapture(e.pointerId);return
    }
    if(el!==pad){actions[el.id]();return}
    if(drag)return
@@ -2078,6 +2475,7 @@ const valley=(()=>{
    }else if(el===pad&&drag?.id===e.pointerId)steer(e,e.clientX-drag.x,e.clientY-drag.y)
   }
   el.onlostpointercapture=e=>{
+   if(interaction===e.pointerId)interaction=null
    if(editing&&moving?.id===e.pointerId){
     moving=null
     if(!parts.some(b=>b!==el&&collides(el,b))&&!collides(el,$('edit46'))&&!collides(el,$('top45'))&&!collides(el,$('miniBtn'))){
@@ -2109,8 +2507,44 @@ const valley=(()=>{
  $('default46').onclick=()=>{layout={};applyLayout(false)}
  $('miniBtn').onclick=()=>{openAtlas(true)}
  function directionKey(e){return e.key.length===1?e.key.toLowerCase():e.key}
+ let tilt64=0
+ const desktop=matchMedia('(hover:hover) and (pointer:fine)')
+ function releaseMouse(){
+  if(document.pointerLockElement===view)document.exitPointerLock()
+ }
+ document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===view&&(!CFG.firstPerson||modal||!panel.classList.contains('on')))releaseMouse()
+ })
+ document.addEventListener('mousemove',e=>{
+  if(document.pointerLockElement!==view||!CFG.firstPerson||modal)return
+  yawDelta+=e.movementX*.0035*CFG.sensitivity/100
+  tilt64=clamp(tilt64-e.movementY*.0013*CFG.sensitivity/100,-.26,.32)
+ })
+ panel.addEventListener('contextmenu',e=>{
+  if(!desktop.matches||editing||e.target.closest('input,select,textarea'))return
+  e.preventDefault()
+  if(modal===$('travel49'))cancelTravel()
+  else cancelAction()
+ })
+ function toggleBike(){
+  if(modal||editing)return
+  advSave.bike=!advSave.bike;running=false;$('speed45').setAttribute('aria-pressed','false')
+  $('bike64').setAttribute('aria-pressed',String(advSave.bike))
+  persistAdventure();message(advSave.bike?'Bicicleta · En tierra':'A pie',1300)
+ }
+ $('bike64').onclick=toggleBike
  view.onpointerdown=e=>{
   if(editing||modal||e.button!==0)return
+  if(e.pointerType==='mouse'&&desktop.matches){
+   if(CFG.firstPerson&&document.pointerLockElement!==view&&view.requestPointerLock){
+    e.preventDefault()
+    try{view.requestPointerLock()?.catch(()=>message('Pulsa de nuevo para activar la cámara.'))}catch{}
+    return
+   }
+   if(CFG.firstPerson||!CFG.tapMove||focus||near||treeTarget()){
+    e.preventDefault();interact();return
+   }
+  }
   if(CFG.firstPerson&&e.clientX>innerWidth*.5){
    if(!look){view.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX}}
    return
@@ -2124,7 +2558,7 @@ const valley=(()=>{
    yawDelta+=(e.clientX-look.x)*CFG.sensitivity/100*Math.PI/Math.max(260,innerWidth*.52)
    look.x=e.clientX;return
   }
-  if(drag?.id!==e.pointerId)return
+  if(drag?.id!==e.pointerId||e.pointerType==='mouse'&&desktop.matches)return
   const x=e.clientX-drag.x,y=e.clientY-drag.y,d=dist(x,y)
   if(!drag.steer&&d<9)return
   floatPad();steer(e,x,y)
@@ -2138,7 +2572,7 @@ const valley=(()=>{
   const x=player.x+(e.clientX-view.clientWidth/2)/ratio/T,y=cameraY()+(e.clientY-view.clientHeight/2)/ratio/T
   const target=localWild.find(o=>dist(x-o.x,y-o.y+.5)<1.2)
   if(target&&canReach(target))return search(target)
-  const site=sites.find(o=>abs(x-o.x)<(o.kind==='chest'?0.75:['bank','board'].includes(o.kind)?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='chest'?1:['bank','board'].includes(o.kind)?2.5:4.1))
+  const site=nearbySites(x,y).find(o=>abs(x-o.x)<(o.kind==='chest'?0.75:['bank','board'].includes(o.kind)?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='chest'?1:['bank','board'].includes(o.kind)?2.5:4.1))
   if(site){
    if(site===focus)return interact()
    if(CFG.tapMove)navigate(site.x,site.y+1,site)
@@ -2155,8 +2589,13 @@ const valley=(()=>{
   if(editing){if(k==='Escape')stopEditing(false);return}
   if(e.key==='Escape'&&destination.length&&!modal){cancelAction();return}
   if(k==='Escape'){e.preventDefault();if(!e.repeat){if(modal===$('travel49'))cancelTravel();else if(modal)close();else pause()}return}
-  if(!modal&&k==='x'){cancelAction();return}
+  if(k==='x'&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){if(modal===$('travel49'))cancelTravel();else cancelAction();return}
   if(modal)return
+  if(k==='b'||k==='m'||k==='f'&&fishingSpot()){
+   e.preventDefault()
+   if(!e.repeat){if(k==='b')toggleBike();else if(k==='m')openAtlas(true);else startFishing()}
+   return
+  }
   if(k==='e'||k===' '){
    e.preventDefault()
    if(!e.repeat)interact()
@@ -2169,7 +2608,7 @@ const valley=(()=>{
  addEventListener('resize',fit)
  function storePosition(){if(panel.classList.contains('on')){reset();persistAdventure()}}
  addEventListener('pagehide',storePosition)
- document.addEventListener('visibilitychange',()=>{prev=performance.now();if(document.hidden)storePosition()})
+ document.addEventListener('visibilitychange',()=>{prev=performance.now();roomSample=prev;if(document.hidden)storePosition()})
  $('back56').onclick=()=>{
   $('birth56').close();modal=null;prev=performance.now();reset()
  }
@@ -2212,9 +2651,10 @@ const valley=(()=>{
   const span=spans[level],lim=HALF-span/2,s=640/span
   mx=clamp(round(mx),-lim,lim);my=clamp(round(my),-lim,lim)
   const px=x=>round(320+(x-mx)*s),py=y=>round(320+(y-my)*s)
-  if(span<=64){
+  const secretView=span<=64&&unmapped.some(o=>abs(mx-o.x)<span/2+16&&abs(my-o.y)<span/2+16)
+  if(span<=64&&!secretView){
    scene(ac,mx,my,s/T,0,true)
-   for(const o of sites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y+(o.kind==='bank'?1.6:o.kind==='board'?-2.6:-5.1)),o.name)
+   for(const o of visibleSites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y+(o.kind==='bank'?1.6:o.kind==='board'?-2.6:-5.1)),o.name)
    if(abs(mx)<span/2+12&&abs(my)<span/2+12){
     for(const [x,y,t] of [[0,-12,'N'],[12,0,'E'],[0,12,'S'],[-12,0,'O']])if(abs(x-mx)<span/2&&abs(y-my)<span/2)mapLabel(px(x),py(y),t)
    }
@@ -2227,26 +2667,95 @@ const valley=(()=>{
    }
    if(abs(mx)<span/2&&abs(my)<span/2)mapLabel(px(0),py(0)-25,'Villa Alba')
   }
-  for(const p of [...towns,...ruins]){
-   if(span<=64||abs(p.x-mx)>=span/2||abs(p.y-my)>=span/2||!p.town&&level===0)continue
+  for(const p of towns){
+   if(span<=64||abs(p.x-mx)>=span/2||abs(p.y-my)>=span/2)continue
    const x=px(p.x),y=py(p.y),r=level===0?4:8
-   ac.save();ac.translate(x,y);if(!p.town)ac.rotate(Math.PI/4)
+   ac.save();ac.translate(x,y)
    ac.fillStyle=ink;ac.fillRect(-r,-r,2*r,2*r)
-   ac.fillStyle=p.town?'#ffe589':'#dab5ff';ac.fillRect(2-r,2-r,2*r-4,2*r-4);ac.restore()
-   if(span<=2560)mapLabel(x,y-27,p.name,p.town?'#195547':'#50385f')
+   ac.fillStyle='#ffe589';ac.fillRect(2-r,2-r,2*r-4,2*r-4);ac.restore()
+   if(span<=2560)mapLabel(x,y-27,p.name,'#195547')
   }
+  advSave.pins.forEach((p,i)=>{
+   const x=px(p.x),y=py(p.y)
+   if(x<0||y<0||x>640||y>640)return
+   flag(ac,x,y,2,i===0)
+  })
   drawArrows(ac,q=>px(q.x),q=>py(q.y),true)
-  $('scale45').textContent=span.toLocaleString('es')+' × '+span.toLocaleString('es')+' casillas · '+(zoneName(mx,my)||trips[biome(mx,my)].name)
+  $('scale45').textContent=span.toLocaleString('es')+' × '+span.toLocaleString('es')+' casillas · '+((inside(mx,my)?zoneName(mx,my):null)||trips[biome(mx,my)].name)
   $('minus45').disabled=!level;$('plus45').disabled=level===spans.length-1
  }
  function mapTo(z,x=mx,y=my){level=clamp(z,0,spans.length-1);mx=x;my=y;paintMap()}
+ function townHere(){
+  return settlements.find(t=>abs(player.x-t.x)<=11&&abs(player.y-t.y)<=11)
+ }
+ function discover(){
+  const town=townHere()
+  if(!town)return
+  const id=settlements.indexOf(town)
+  if(advSave.visited.includes(id))return
+  advSave.visited.push(id);persistAdventure()
+  message('Destino desbloqueado · '+town.name)
+ }
+ let placing=false
+ function mapTools(){
+  const from=townHere(),menu=$('to64')
+  menu.replaceChildren(new Option(from?'Elegir destino':'Entra en un pueblo',''))
+  for(const id of advSave.visited){
+   const t=settlements[id]
+   if(t&&t!==from)menu.add(new Option(t.name,id))
+  }
+  menu.disabled=!from||menu.length===1
+  if(from&&menu.length===1)menu.options[0].text='Visita otro pueblo para viajar'
+  $('go64').disabled=true
+  const list=$('pins64')
+  list.replaceChildren()
+  advSave.pins.forEach((p,i)=>{
+   const b=document.createElement('button')
+   b.textContent='⚑ '+(i+1)+' · '+round(dist(p.x-player.x,p.y-player.y))
+   b.title='Centrar y seguir este marcador'
+   b.onclick=()=>{
+    advSave.pins.unshift(...advSave.pins.splice(i,1));persistAdventure()
+    mapTools();mapTo(5,p.x,p.y)
+   }
+   list.append(b)
+  })
+  $('erase64').disabled=!advSave.pins.length
+  $('mark64').textContent=placing?'Cancelar marca':'＋ Marcar'
+  $('mark64').setAttribute('aria-pressed',String(placing))
+  atlas.style.cursor=placing?'crosshair':'grab'
+ }
+ $('mark64').onclick=()=>{placing=!placing;mapTools()}
+ $('erase64').onclick=()=>{advSave.pins.shift();persistAdventure();mapTools();paintMap()}
+ $('to64').onchange=()=>{$('go64').disabled=$('to64').value===''}
+ $('go64').onclick=()=>{
+  const id=+$('to64').value,t=settlements[id]
+  if(modal!==$('atlas45')||!townHere()||!t||!advSave.visited.includes(id)||!$('to64').value)return
+  close();Object.assign(player,{x:t.x,y:t.y+1.4,dir:2,yaw:0})
+  yaw=0;near=null;lastRadar=-1;setPursuit(false);controls();persistAdventure()
+  message('Llegaste a '+t.name)
+ }
+ function flag(g,x,y,scale,active){
+  g.save();g.translate(x,y);g.scale(scale,scale)
+  g.lineWidth=2;g.strokeStyle='#152537';g.fillStyle=active?'#ffcf49':'#ff81bc'
+  g.beginPath();g.moveTo(0,0);g.lineTo(0,-15);g.lineTo(13,-11);g.lineTo(0,-6);g.closePath();g.fill();g.stroke()
+  g.restore()
+ }
+ function guide(){
+  const p=advSave.pins[0]
+  if(!p)return
+  const x=p.x-player.x,y=p.y-player.y,d=dist(x,y),s=Math.min(2,49/Math.max(1,d))
+  if(d>4)flag(rg,69+x*s,69+y*s,.93,true)
+  if(y<0&&abs(x*s)<30)$('miniBtn').classList.add('north63')
+  const a=Math.atan2(x,-y)-(CFG.firstPerson?yaw:0)
+  $('guide64').textContent=(d<2?'✓':['↑','↗','→','↘','↓','↙','←','↖'][(round(a*4/Math.PI)+8)%8])+' '+round(d)
+ }
  function openAtlas(local=false){
-  popup('atlas45')
+  popup('atlas45');placing=false;mapTools()
   $('legend45').replaceChildren(...trips.map((t,i)=>{
    const node=document.createElement('span'),key=document.createElement('i')
    key.style.background=colors[i][0];node.append(key,t.name);return node
   }))
-  for(const [name,color] of [['Pueblos','#ffe589'],['Ruinas','#dab5ff']]){
+  for(const [name,color] of [['Pueblos','#ffe589']]){
    const node=document.createElement('span'),key=document.createElement('i')
    key.style.background=color;node.append(key,name);$('legend45').append(node)
   }
@@ -2270,7 +2779,14 @@ const valley=(()=>{
  }
  atlas.onpointerup=e=>{
   if(!grab||grab.id!==e.pointerId)return
-  if(!grab.moved)mapTo(level+1,mx+(e.offsetX/atlas.clientWidth-.5)*spans[level],my+(e.offsetY/atlas.clientHeight-.5)*spans[level])
+  if(!grab.moved&&placing){
+   const coord=(m,v)=>clamp(round(m+(v-.5)*spans[level]),-HALF+1,HALF-1)
+   const pin={x:coord(mx,e.offsetX/atlas.clientWidth),y:coord(my,e.offsetY/atlas.clientHeight)}
+   if(advSave.pins.length>=8)$('scale45').textContent='Borra una marca antes de añadir otra.'
+   else{
+    advSave.pins.unshift(pin);persistAdventure();placing=false;mapTools();paintMap()
+   }
+  }else if(!grab.moved)mapTo(level+1,mx+(e.offsetX/atlas.clientWidth-.5)*spans[level],my+(e.offsetY/atlas.clientHeight-.5)*spans[level])
   grab=null
  }
  atlas.onpointercancel=()=>grab=null

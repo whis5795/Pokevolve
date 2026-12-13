@@ -1,13 +1,25 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V63
+POKÉMON EVOLVED · VALLE DE ALBA · V65
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
 
+COMBATE Y EQUIPO
+Los nuevos compañeros empiezan con uno o dos ataques. A partir del nivel 6 aprenden técnicas según sus tipos. La mochila muestra ambos tipos cuando corresponda. Los movimientos que ya guardaste se conservan.
+El escenario del combate refleja el hábitat y la fase del día. Los guardianes luchan en ruinas. Al pescar o combatir en el agua se usan plataformas acuáticas.
+En una sala Firebase, dos entrenadores pueden interactuar con el mismo salvaje en un plazo de tres segundos. Ambos eligen compañero y entran en el combate cooperativo amistoso. Si nadie se une, empieza el combate individual. El 2 contra 2 sigue disponible desde el menú.
+
+VIDA SALVAJE
+Por la noche aparecen más alfas. En libertad pueden enfrentarse a otros Pokémon. También puedes ver parejas que juegan o cantan. Son encuentros breves sin daño permanente ni recompensas. Si un alfa te detecta, interrumpe su pelea.
+Nidoking y Nidoqueen vigilan nidos sin marcar. Acércate y pulsa Interactuar antes de que pasen tres segundos desde que te detecten. En el primer segundo y medio consigues dos huevos silvestres. Después solo uno. Cada nido tarda un día del juego en reponerse y en una sala todos comparten el botín del nido, que recibe quien llega primero.
+Tras el robo el guardián corre un 4 % más rápido de lo habitual. Si llegas a un pueblo mientras te persigue, vigilará el exterior hasta tres minutos. Puede volver a perseguirte si sales cerca de él.
+
 EXPLORACIÓN
 Elige Aventura y un compañero. Empiezas en Villa Alba. El Centro Pokémon cura gratis y la tienda permite comprar y vender objetos.
 En las cuatro diagonales hay pueblos con tienda, centro de curación y mapa. Sus centros están a 840 casillas por eje desde Villa Alba. Pinar Ámbar queda al noroeste, Villa Cerezo al noreste, Valle Sauco al suroeste y Peña Azul al sureste.
-Los rombos morados del atlas marcan ocho ruinas. Acerca el mapa para verlas. En cada una hay un cofre libre y un cofre sellado. Vence o captura al guardián coronado para abrir el segundo. Cada cofre se recoge una vez por partida.
+Hay 13 pueblos en total, incluida Villa Alba. Entra en cada uno para registrarlo. Desde cualquier pueblo, abre el atlas y elige un destino visitado para viajar gratis. La vuelta de pago desde el campo sigue disponible en el menú.
+Puedes guardar ocho banderas con Marcar y un toque en el atlas. Toca una bandera de la lista para centrarla y seguirla. La dorada es la activa. La brújula del minimapa indica su dirección y distancia en casillas.
+Busca templos en ruinas, jardines y campamentos sin marcas en el mapa. Activa ambos cristales de un templo para abrir su cofre. También hay ocho ruinas con guardianes. En cada una hay un cofre libre y un cofre sellado. Vence o captura al guardián coronado para abrir el segundo. Cada cofre se recoge una vez por partida.
 Toca el minimapa para ampliar la zona. También puedes consultar el mapa de la plaza. El norte queda arriba.
 La extensión de los biomas se multiplicó por cinco en cada eje. El pueblo conserva su tamaño. El nombre de cada zona aparece al entrar.
 El valle mide 40.960 por 40.960 casillas y tiene 15 biomas. Al norte de la villa encontrarás el Claro del Alba y, más lejos, la Sierra de Cobre. Hacia el oeste se extiende la Pradera del Viento. Al este están los Lagos Azules y al sur, el Océano Índigo. El bote aparece automáticamente al navegar.
@@ -21,7 +33,7 @@ Busca el puesto de la moneda dorada tres casillas al oeste y tres al sur del car
 Las cinco sucursales comparten una cuenta por partida. Sin comisiones. Los depósitos se conservan tras un noqueo y se incluyen al exportar. Solo puedes gastar o usar lo que llevas encima. Caben 999 unidades de cada objeto en el banco y otras 999 en la mochila. Los huevos depositados conservan su progreso y vuelven a incubarse al retirarlos.
 
 RELOJ DE VILLA ALBA
-El cartel de la plaza indica el día. Mañana, Día, Tarde y Noche duran 15 minutos cada una. Solo cuenta el tiempo en el valle con la pestaña visible. Los menús, interiores, combates, la pausa y el tiempo fuera de la partida no avanzan el reloj.
+El cartel de la plaza indica el día. Mañana, Día, Tarde y Noche duran 15 minutos cada una. En solitario solo cuenta la exploración con la pestaña visible. En Firebase el reloj de la sala empieza con el día del anfitrión y avanza también con menús o combates abiertos. Al salir recuperas la hora de tu partida, que suma el tiempo conectado con el juego visible.
 Los huevos necesitan cuatro días completos (cuatro horas de exploración) desde su obtención. Los huevos anteriores a esta versión empiezan a incubarse al cargar la partida. Si el equipo está lleno, el recién nacido va al PC. Si tampoco queda espacio en el PC, el huevo espera sin perder su progreso. En solitario, la aventura se detiene hasta que pulses Continuar. En una sala verás una animación pequeña sin interrumpir el juego.
 
 ENCUENTROS Y VIDA
@@ -38,8 +50,12 @@ HALLAZGOS Y ESTABLECIMIENTOS
 Cada 750 casillas de movimiento real encuentras automáticamente un objeto de la zona y recibes EXP. El progreso se guarda. Los viajes instantáneos no cuentan.
 En el 0,5 % de los hallazgos encontrarás un huevo silvestre. Puedes venderlo por 5.000 pokémonedas o dejar que eclosione automáticamente. En Mochila > Materiales puedes consultar el tiempo restante. El Pokémon nace al nivel 1. Cada huevo tiene una probabilidad total del 0,0001 % de dar un legendario o singular (Articuno, Zapdos, Moltres, Mewtwo o Mew).
 Al talar, comprar, vender, encontrar objetos, abrir huevos, capturar o vencer en la aventura ganas EXP de entrenador. El juego recuerda las últimas diez acciones premiadas. Alternarlas aumenta la recompensa hasta un 50 % sobre su valor base. Repetirlas reduce la EXP. El premio de cada acción va de 1 a 60 EXP y una compra o venta de varias unidades cuenta una vez. La dificultad de los combates se calcula a partir del nivel y la peligrosidad de los rivales.
-Cada 100 EXP subes un nivel. La tienda comienza con 35 artículos y añade dos por nivel hasta completar los 133 en el nivel 50. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
-En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer en unos diez minutos.
+Cada 100 EXP subes un nivel. La tienda añade dos artículos por nivel hasta completar el catálogo. La caña se suma en el nivel 3. Puedes buscar por nombre y ordenar por precio, novedad o nombre.
+EVOLUCIONES
+Las especies que aún no has visto ni conseguido aparecen como ??? en los requisitos de evolución. Al alcanzar el nivel necesario, la evolución comienza automáticamente. Si hay dos ramas por nivel, se elige la segunda cuando la Defensa supera al Ataque y la primera en los demás casos. Las evoluciones por piedra se activan cuando eliges usar la piedra correspondiente.
+La Piedra Eterna cuesta 1.000 monedas y está disponible desde el nivel 1. Equípala desde Dar objeto. Solo bloquea la evolución del portador. Al retirarla del equipo se devuelve a la mochila y se comprueba si hay una evolución por nivel pendiente.
+
+En el nivel 2 llegan las MT de Corte y Surf. Con Corte en el equipo, mira hacia un árbol fuera de Villa Alba y pulsa Interactuar. Obtienes 1, 2 o 3 unidades de madera con probabilidades del 60 %, 30 % y 10 %. Cada unidad se vende por 30 pokémonedas. Los árboles vuelven a crecer tras un día de juego.
 Si cualquier miembro del equipo conoce Surf, al caminar hacia un estanque, lago o mar navegas automáticamente. Si el equipo pierde Surf en el agua, vuelves a la última orilla o a la plaza.
 En la tienda elige Comprar o Vender, filtra por categoría y toca el botón del artículo. La categoría MT muestra las máquinas disponibles y el nivel necesario para las demás. Ajusta la cantidad, comprueba el saldo final y pulsa el botón de confirmación. En el Centro Pokémon puedes ver la vida del entrenador, los PS de cada compañero y curar a todos gratis. Pulsa Salir para volver a la calle.
 
@@ -61,11 +77,12 @@ Las coordenadas están ocultas por defecto. Puedes activar Mostrar coordenadas e
 En pantalla táctil, mueve el joystick con un dedo y usa el otro para correr, interactuar o cancelar. En Ajustes o en la pausa puedes activar Caminar al tocar un destino y ocultar el joystick y el botón de correr por separado. La mano interactúa solo con objetivos cercanos. Cancelar interrumpe la ruta y desactiva la carrera.
 Ajusta el zoom de la cámara desde Ajustes o el menú de pausa. El valor inicial es 100 % y puedes elegir entre 70 % y 160 %.
 Para mover los botones, abre Menú > Ajustes > Controles > Organizar botones en pantalla, arrástralos y guarda los cambios. Las posiciones se guardan por separado en vertical y horizontal.
-En PC, usa las flechas o WASD para moverte, Mayús para correr y E para interactuar.
+La bicicleta está disponible desde el inicio. Usa el botón bajo el minimapa o B. En el agua pasas automáticamente a Surf si lo conoce tu equipo.
+En PC usa WASD o las flechas para moverte, Mayús para correr, M para el mapa, F para pescar, E o clic izquierdo para interactuar y X o clic derecho para cancelar. En primera persona, haz clic en el terreno para capturar el ratón y mirar alrededor. Esc libera el cursor.
 
 MULTIJUGADOR
 Dentro del valle pulsa el icono de dos personas y crea una sala. Comparte el código de seis caracteres con quienes quieras invitar. Los demás jugadores deben usar el mismo botón e introducir el código.
-Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Si un compañero queda fuera del minimapa, un punto de su color en el borde indica su dirección. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. En las salas Firebase se comparten los árboles cortados, las rutas de los Pokémon y las persecuciones. Solo un jugador puede obtener la madera de un árbol o iniciar un encuentro con el mismo Pokémon a la vez. Los árboles vuelven a crecer a los diez minutos si la casilla está libre. El progreso de los guardianes y los cofres es personal. En Firebase otro jugador toma el relevo si se desconecta el anfitrión. Se conserva el código de sala y se interrumpen las actividades en curso. Solo se aplican transferencias con ambas confirmaciones. Los demás jugadores ven tu nombre y el dibujo activo del personaje. Abrir index.html directamente permite jugar en solitario.
+Hasta seis jugadores pueden explorar juntos. Las flechas del minimapa y del atlas muestran la orientación de cada jugador. Si un compañero queda fuera del minimapa, un punto de su color en el borde indica su dirección. Los colores se asignan por número de jugador y se identifican en la leyenda del atlas. La sala sincroniza la posición y el aspecto de los personajes. Cada uno conserva su partida local. En las salas Firebase se comparten los árboles cortados, las rutas de los Pokémon y las persecuciones. Solo un jugador puede obtener la madera de un árbol o iniciar un encuentro con el mismo Pokémon a la vez. Los árboles vuelven a crecer tras un día de juego si la casilla está libre. El progreso de los guardianes y los cofres es personal. En Firebase otro jugador toma el relevo si se desconecta el anfitrión. Se conserva el código de sala y se interrumpen las actividades en curso. Solo se aplican transferencias con ambas confirmaciones. Los demás jugadores ven tu nombre y el dibujo activo del personaje. Abrir index.html directamente permite jugar en solitario.
 
 AMIGOS
 En Multijugador abre Amigos. Cuando compartáis sala, pulsa Agregar junto al nombre. La otra persona puede aceptar o cancelar la solicitud. Cada navegador conserva su propia lista vinculada a la identidad anónima de Firebase. Si borras los datos del navegador o cambias de dispositivo, la lista no se transfiere. Quitar elimina el contacto de tu lista. Invitar selecciona a un amigo de tu sala para elegir una actividad.

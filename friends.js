@@ -106,7 +106,7 @@ const Friends=(()=>{
    }
   }
   function promptInvite(){
-   const pending=game?.phase==='invite'&&game.ids[0]!==me&&!game.picked.includes(me)&&accepted!==game.uid
+   const pending=!game?.fieldKey&&game?.phase==='invite'&&game.ids[0]!==me&&!game.picked.includes(me)&&accepted!==game.uid
    toast.hidden=!pending||!api.available()||busy
    if(toast.hidden||toast.dataset.key===game.uid)return
    toast.dataset.key=game.uid;toast.replaceChildren()
@@ -138,7 +138,7 @@ const Friends=(()=>{
    game=null;me=0;peers=[];stamp='';busy=false;out=null;notice=''
    $('multi46').classList.remove('invite52');paint()
   }
-  const locked=()=>busy||!!advSave?.pending52||!!game&&(game.picked.includes(me)||game.phase==='end')
+  const locked=()=>busy||!!game?.fieldKey||!!advSave?.pending52||!!game&&(game.picked.includes(me)||game.phase==='end')
   function update(r,reply){
    if(reply)busy=false
    if(r.account&&r.account!==account){
@@ -222,6 +222,7 @@ const Friends=(()=>{
     return
    }
    const options=peers.map(([id,n])=>[id,n==='J'+id?n:n+' · J'+id])
+   node(root,'small','2 vs. 1 · Interactuad con el mismo salvaje en menos de 3 segundos.')
    const activities=node(root,'div','','activities63')
    const rows=node(root,'div','','pick63')
    let mode='trade',chosen=peers.some(([i])=>i===preferred)?preferred:peers[0][0]
@@ -230,7 +231,7 @@ const Friends=(()=>{
     if(new Set(ids).size!==ids.length)throw Error('Elige jugadores distintos.')
     send('invite',{mode,peers:ids,wild:mode.startsWith('wild')?api.wild(+mode.at(-1)).map(fightPick):[]})
    },'action45')
-   const titles={trade:'Intercambiar o regalar',duel:'Duelo 1 vs. 1',pair:'Equipos 2 vs. 2',wild1:'2 vs. 1 salvaje',wild2:'2 vs. 2 salvajes'}
+   const titles={trade:'Intercambiar o regalar',duel:'Duelo 1 vs. 1',pair:'Equipos 2 vs. 2',wild2:'2 vs. 2 salvajes'}
    for(const [id,title] of Object.entries(titles)){
     const b=button(activities,title,()=>{mode=id;setup()})
     b.dataset.mode=id
@@ -428,7 +429,8 @@ const Friends=(()=>{
    button(top,'Registro',()=>showRecord(logs.join('\n')||'El combate acaba de empezar.'))
    const details=node(root,'div','','record63');details.hidden=true
    const scene=node(root,'div','','field63')
-   scene.style.backgroundImage='url('+battle37Art(terrain(api.biome()))+')'
+   scene.classList.toggle('pair65',game.mode==='wild1')
+   applyBattleScene(scene,game.biome||api.biome(),game.water)
    for(const side of [1-mine.side,mine.side]){
     const ours=side===mine.side,team=game.team.filter(f=>f.side===side)
     const row=node(scene,'div','',ours?'our63':'their63')
@@ -440,11 +442,13 @@ const Friends=(()=>{
      const bar=node(card,'progress');bar.max=f.max;bar.value=f.hp
      bar.style.accentColor=f.hp>f.max*.5?'#26ac77':f.hp>f.max*.2?'#ebae3e':'#ed6856'
      node(card,'small',(f.seat?trainer(f.seat):'Salvaje')+' · '+(f.hp?f.hp+'/'+f.max+' PS '+(f.status||''):'KO'))
-     const actor=node(platform,'div','','actor63')
-     sprite(actor,f,ours)
+     const ally=game.mode==='wild1'&&ours&&f.seat!==me
+     const anchor=ally?node(scene,'div','','ally65'):platform
+     const actor=node(anchor,'div','','actor63')
+     sprite(actor,f,ours&&!ally)
      const pic=actor.firstChild
-     const [l,t,r,b]=battleBounds[ours?1:0][f.id-1]||[0,0,64,64]
-     const size=team.length===2?44:64
+     const [l,t,r,b]=battleBounds[ours&&!ally?1:0][f.id-1]||[0,0,64,64]
+     const size=ally?46:team.length===2&&game.mode!=='wild1'?44:64
      pic.style.transform='translate('+(-(l+r)/2)+'px,'+(-b)+'px)'
      actor.style.setProperty('--scale',Math.min(2.4,size/Math.max(r-l,b-t,1)))
      if(!f.hp)actor.style.opacity=.32

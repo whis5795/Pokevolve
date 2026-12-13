@@ -219,3 +219,35 @@ dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
 }
 
 #valley #miniBtn.north63:not(.rear61)::after{display:none}
+
+/* Exploración y atlas */
+#valley #ride64{position:absolute;right:13px;top:calc(19px + clamp(88px,17vmin,146px));display:flex;align-items:center;flex-direction:column;gap:5px}
+#valley #bike64{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid #f6dfa3}
+#valley #bike64 svg{width:78%;height:78%}
+#valley #bike64[aria-pressed=true],#valley #mark64[aria-pressed=true]{color:#183646;background:#ffda83}
+#guide64{background:#112d39ee;padding:5px 8px;border-radius:10px;color:#ffdf84;font:700 13px system-ui}
+#valley.edit46 #ride64{display:none}
+#valley #phase56{font:600 11px/1.4 system-ui}
+#valley #atlas45 .panel45{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:12px;touch-action:pan-y}
+#valley #atlas45 aside{min-width:0;gap:7px;max-height:calc(100dvh - 52px);overflow:auto;touch-action:pan-y}
+#atlasSheet{touch-action:none}
+#valley #atlas45 button,#valley #to64{padding:7px 9px;min-height:38px;font:700 13px system-ui;text-align:center}
+#valley #to64{width:0;min-width:0;flex:1;color:#163542;background:#fff4d8;border-radius:10px}
+#mapActions64{display:grid;gap:6px;background:#0b2330;padding:9px;border-radius:12px}
+#pins64{display:flex;overflow:auto;gap:5px;touch-action:pan-x}
+#pins64:empty{display:none}
+#pins64 button{white-space:nowrap;color:#ff99c2}
+#pins64 button:first-child{color:#ffda83}
+@media(hover:hover) and (pointer:fine){
+ #valley #pad46{display:none!important}
+ #valley #vista{cursor:default}
+}
+@media(orientation:landscape){
+ #valley #ride64{top:calc(14px + clamp(68px,13vmin,108px));right:9px;flex-direction:row-reverse}
+ #valley #bike64{width:36px;height:36px;min-height:0}
+}
+@media(max-width:700px) and (orientation:portrait){
+ #valley #atlas45 aside{max-height:none;overflow:visible}
+ #valley #atlas45 .panel45{display:block}
+ #atlasSheet{display:block;margin-bottom:8px;max-width:46dvh}
+}

@@ -58,11 +58,20 @@ function firebaseArena(users, deals){
    }else if(g.phase!=='end'&&Date.now()>g.until)await stop(g,'Se agotó el tiempo.')
   }
  }
+ function joinWild(first,second,o,key){
+  const ids=[first,second]
+  check(first!==second&&ids.every(i=>users[i]&&!games.has(i)),'Un jugador ya está ocupado o salió.')
+  const m=storyEntry(o.species,o.lv)
+  const wild=[fighter({id:m.id,lv:m.lv,moves:storyMoveNames(m),shiny:Math.random()<1/512},0,1)]
+  const game={ids,mode:'wild1',wild,fieldKey:key,biome:o.guardian?'ruins':o.habitat.id,water:o.water,
+   members:{...users},uid:deals.random(),phase:'invite',picks:{},ready:{},until:Date.now()+120000}
+  ids.forEach(i=>games.set(i,game))
+ }
  async function command(id,c){
   const g=games.get(id)
   if(c.op==='invite'){
    const ids=[id,...c.peers],mode=c.mode
-   check(Object.hasOwn(modes,mode)&&ids.length===modes[mode]&&new Set(ids).size===ids.length)
+   check(mode!=='wild1'&&Object.hasOwn(modes,mode)&&ids.length===modes[mode]&&new Set(ids).size===ids.length)
    check(ids.every(i=>Number.isInteger(i)&&users[i]&&!games.has(i)),'Alguien ya está ocupado o salió.')
    const wild=mode.startsWith('wild')?c.wild.map(m=>fighter(m,0,1)):[]
    check(wild.length===(mode.startsWith('wild')?+mode.at(-1):0))
@@ -123,7 +132,7 @@ function firebaseArena(users, deals){
   const g=games.get(id)
   if(!g)return null
   const v={picked:Object.keys(g.picks).map(Number),confirmed:Object.keys(g.ready).map(Number),ordered:Object.keys(g.orders||{})}
-  for(const key of ['ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted'])v[key]=g[key]
+  for(const key of ['ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted','fieldKey','biome','water'])v[key]=g[key]
   if(g.team)v.team=g.team.map(f=>{
    if(f.seat===id)return f
    const {moves,usable,reserves,...publicInfo}=f
@@ -132,5 +141,5 @@ function firebaseArena(users, deals){
   if(g.key)Object.assign(v,{offers:g.picks,key:g.key})
   return v
  }
- return {command,maintain,view}
+ return {command,maintain,view,joinWild}
 }

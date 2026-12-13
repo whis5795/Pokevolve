@@ -93,7 +93,8 @@ const FirebaseParty=(()=>{
       if(c?.owner!==uid||!users[seat]||tokens[seat]!==c?.token||entry.uid!==users[seat]||!c?.nonce||acks[seat]?.nonce===c.nonce)continue
       const ack=acks[seat]={nonce:c.nonce,warning:''}
       try{
-       if(c.op==='claim'&&world){world.claim(+seat,c,positions[seat]);ack.granted=true}
+       if(c.op==='claim'&&world){if(c.kind==='encounter'&&arena.view(+seat))throw Error('Termina primero la actividad en curso.')
+        ack.reward=world.claim(+seat,c,positions[seat],arena,positions);ack.granted=true}
        else await arena.command(+seat,c)
       }catch(e){ack.warning=e.message}
      }
@@ -230,7 +231,7 @@ const FirebaseParty=(()=>{
    if(data.cmd?.op)await timeout(s.send(data.cmd))
    if(s.error)throw s.error
    const changed=s.changed;s.changed=false
-   return {account:service.uid,granted:!changed&&!!s.nonce&&!!data.cmd?.op&&s.view.nonce===s.nonce&&s.view.granted===true,host:s.host,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
+   return {account:service.uid,reward:s.view.reward,granted:!changed&&!!s.nonce&&!!data.cmd?.op&&s.view.nonce===s.nonce&&s.view.granted===true,host:s.host,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
   }catch(e){
    if(e.code==='auth/operation-not-allowed'||e.code==='auth/configuration-not-found')throw Error('Activa el acceso anónimo en Firebase Authentication.')
    if(/permission/i.test(e.message))throw Error('Firebase denegó el acceso. Revisa las reglas de Realtime Database.')

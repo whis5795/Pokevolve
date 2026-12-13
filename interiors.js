@@ -216,7 +216,22 @@ const interior=(()=>{
   motion(el,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
   clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,2200)
  }
+ // Ignore only the trailing click from entering. The first new gesture
+ // immediately enables the entire desk, even if the list is redrawn.
+ let entranceClick=false
+ function newGesture(){entranceClick=false}
+ for(const event of ['touchstart','pointerdown','keydown']){
+  root.addEventListener(event,newGesture,{capture:true,passive:true})
+ }
+ root.addEventListener('click',e=>{
+  const orphan=entranceClick&&e.detail>0
+  if(orphan){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
  function enter(kind){
+  entranceClick=true
+  if(document.pointerLockElement)document.exitPointerLock()
+  previous=null
+  dialog.replaceChildren()
   ensureStory();persistAdventure();M=null
   root.dataset.kind=kind;clinic=kind==='center';banking=kind==='bank'
   root.classList.toggle('quiet50',!!reducedFX())
@@ -289,7 +304,7 @@ const interior=(()=>{
    notice('¡Vida, PS y PP al máximo!')
   },reducedFX()?120:1610)
  }
- const basic=[...new Set([...Object.values(SHOP_STOCK).flat(),...trips.flatMap(t=>t.loot),'revive'])]
+ const basic=[...new Set([...Object.values(SHOP_STOCK).flat(),...trips.flatMap(t=>t.loot),'revive','everstone'])]
  const unlocks=['mtcut','mtsurf',...Object.keys(STORY_ITEMS)
   .filter(k=>!basic.includes(k)&&packType(k)!=='material'&&!['mtcut','mtsurf'].includes(k))
   .sort((a,b)=>STORY_ITEMS[a].price-STORY_ITEMS[b].price)]
@@ -367,14 +382,6 @@ const interior=(()=>{
    b.innerHTML=itemIconArt(k)+'<span class="tag55">'+tag+'</span><b>'+packEsc(label(k))+'</b><span class="price55"><strong>'+coins(price(k))+'</strong><span title="En mochila">×'+owned+'</span></span>'
    b.append(button)
    if(level)b.classList.add('locked58')
-   // A tap that opened the shop must not activate a button under the finger.
-   let pressed=false
-   button.addEventListener('pointerdown',()=>{pressed=true})
-   button.addEventListener('pointercancel',()=>{pressed=false})
-   button.addEventListener('click',e=>{
-    if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}
-    pressed=false
-   },true)
    if(fresh.has(k))b.classList.add('fresh55')
    if(!maxUnits(k))b.classList.add('costly50')
    shelf.append(b)
@@ -495,7 +502,7 @@ const interior=(()=>{
      return
     }
     closeOrder(false);render(true);refreshQuickItems()
-    const next=[...list.querySelectorAll('button')].find(b=>b.dataset.asset===k&&!b.disabled)||search
+    const next=[...list.querySelectorAll('button')].find(b=>b.dataset.asset===k&&!b.disabled)||$(deposit?'in62':'out62')
     next.focus({preventScroll:true})
     albaSound.cue(deposit?'sale':'purchase')
     status.textContent=(deposit?'Depósito':'Retiro')+' · '+(k?label(k)+' ×'+n:coins(n))
@@ -509,7 +516,7 @@ const interior=(()=>{
   render()
  }
  function order(k,b){
-  if(leaving)return
+  if(leaving||!dialog.hidden)return
   previous=b;selected=k;amount=1
   const item=STORY_ITEMS[k],buy=mode==='buy',max=maxUnits(k)
   dialog.innerHTML='<section><div class="summary50">'+itemIconArt(k)+'<div><h2 id="orderName50">'+packEsc(item.n)+'</h2><small>'+coins(price(k))+' por unidad · Tienes '+(advSave.bag[k]||0)+'</small></div></div><p>'+packEsc(item.desc||ITEM_META[k]?.hint||'')+'</p>'+
@@ -536,7 +543,7 @@ const interior=(()=>{
    persistAdventure();refreshQuickItems()
    action=buy?'purchase':'sale';started=performance.now()
    albaSound.cue(action);closeOrder(false);inventory(true)
-   const target=desk.querySelector('[data-key="'+k+'"] .shopAction58')||$('find55')
+   const target=desk.querySelector('[data-key="'+k+'"] .shopAction58')||$(buy?'buy50':'sell50')
    target.focus({preventScroll:true})
    motion($('money50'),[{transform:'scale(1.18)',color:'#ffffff'},{transform:'scale(1)',color:'#ffda87'}])
    notice((buy?'Compraste ':'Vendiste ')+item.n+' ×'+amount+' · +'+xp+' EXP')
