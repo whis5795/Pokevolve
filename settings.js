@@ -18,6 +18,7 @@ const AlbaSettings=(()=>{
  <main>
  <section data-section="camera"><h3>Vista del valle</h3>
  ${row('first54','Primera persona','Experimental · Mira desde la altura del personaje.')}
+ ${row('rear61','Cámara trasera','Sustituye el minimapa mientras te persigue un alfa.')}
  ${range('cam47','Zoom clásico','Acerca la vista para apreciar los detalles.',70,160,5,'camVal')}
  ${range('fov56','Campo de visión · FOV','Un ángulo mayor muestra más paisaje.',55,105,5,'degrees56')}
  ${range('sense57','Sensibilidad de cámara','Controla cuánto giras al deslizar o usar las flechas.',25,200,5,'senseVal57')}
@@ -58,6 +59,7 @@ const AlbaSettings=(()=>{
   $('first54').checked=CFG.firstPerson
   valley.angleControls()
   for(const [id,key,fn] of [
+   ['rear61','rearCamera',v=>{CFG.rearCamera=v;saveCfg()}],
    ['coords57','coordinates',valley.setCoordinates],['tap57','tapMove',v=>valley.setMovement('tapMove',v)],
    ['hide57','hideMovement',v=>valley.setMovement('hideMovement',v)],
    ...['largeText','typeIcons','reduceFlashes'].map(k=>[k,k,v=>{CFG[k]=v;applyAccessOptions();saveCfg()}])

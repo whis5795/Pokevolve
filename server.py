@@ -65,11 +65,15 @@ def sync_room(data):
         look = {k:v for k,v in avatar.items() if k in (
             'gender','skin','hair','eyes','shirt','pants','shoe','hat','style',
             'outfit','accessory','bag') and type(v) is int and 0 <= v < 64} if isinstance(avatar,dict) else {}
+        name = data.get('name')
+        sprite = data.get('sprite')
         direction = pos.get('dir')
         heading = pos.get('heading')
         if type(heading) not in (int, float) or not -3.142 <= heading <= 3.142:
             heading = None
-        group[token] = (now, dict(id=seat,x=pos['x'],y=pos['y'],
+        group[token] = (now, dict(id=seat,
+            name=name[:12] if isinstance(name,str) else '',
+            sprite=sprite if isinstance(sprite,str) and len(sprite)<=27308 else '',x=pos['x'],y=pos['y'],
             dir=direction if direction in (0,1,2,3) else 0,heading=heading,look=look))
         try:
             game = arena.activity(code, seat, group, data.get('cmd', {}))
@@ -93,7 +97,7 @@ class GameHandler(SimpleHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 16384 or self.headers.get_content_type() != 'application/json':
+            if not 0 < length <= 49152 or self.headers.get_content_type() != 'application/json':
                 raise ValueError('Petición inválida.')
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):

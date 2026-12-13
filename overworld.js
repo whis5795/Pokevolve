@@ -49,6 +49,7 @@ const valley=(()=>{
   return id
  }
  function wet(x,y,i){
+  if(landmark(x,y))return false
   if(i===14)return true
   const offRoad=abs(x)>1&&abs(y)>1
   x/=SCALE;y/=SCALE
@@ -98,7 +99,85 @@ const valley=(()=>{
  }
  place(-6,7,'fountain');place(-9,7,'bench');place(-4,8,'bench');place(4,8,'bench')
  place(-8,4,'flowers');place(-5,4,'flowers');place(8,4,'flowers');place(9,8,'flowers')
- const inside=(x,y)=>Math.max(abs(x),abs(y))<=wall
+ // Index fixed landmarks by terrain chunk so map sampling stays independent of their count.
+ const towns=[],ruins=[],landmarks=new Map()
+ function register(place){
+  const {x,y,radius}=place
+  for(let i=floor((x-radius)/B);i<=floor((x+radius)/B);i++)
+   for(let j=floor((y-radius)/B);j<=floor((y+radius)/B);j++)landmarks.set(i+j*SIZE,place)
+ }
+ function landmark(x,y){
+  const p=landmarks.get(floor(x/B)+floor(y/B)*SIZE)
+  return p&&abs(x-p.x)<=p.radius&&abs(y-p.y)<=p.radius?p:null
+ }
+ const central=(x,y)=>abs(x)<=wall&&abs(y)<=wall
+ const inside=(x,y)=>central(x,y)||!!landmark(x,y)?.town
+ const zoneName=(x,y)=>central(x,y)?'Villa Alba':landmark(x,y)?.name
+ const cleared=key=>advSave?.ruinFlags?.includes(key)
+ for(const [index,[sx,sy,name,tree,ground,inner,outer]] of [
+  [-1,-1,'Pinar Ámbar','amber',5,'Claustro del Eco','Bastión del Ocaso'],
+  [1,-1,'Villa Cerezo','cherry',11,'Torre del Viento','Mirador de Escarcha'],
+  [-1,1,'Valle Sauco','willow',0,'Patio del Musgo','Templo del Trueno'],
+  [1,1,'Peña Azul','pine',10,'Cripta de Cristal','Santuario de Ceniza']
+ ].entries()){
+  const x=sx*840,y=sy*840
+  const town={x,y,name,tree,ground,town:true,radius:12}
+  towns.push(town);register(town)
+  for(const o of sites.slice(0,3))sites.push({...o,x:x+o.x,y:y+o.y})
+  for(const tier of [0,1]){
+   const n=tier?1540:360,x=sx*n,y=sy*n,id=index+4*tier
+   const ruin={x,y,id,name:tier?outer:inner,radius:8}
+   const guardian={x,y,ax:x,ay:y,k:'wild',species:[190,343,142,314,349,331,334,337][id],
+    lv:[62,66,64,68,96,88,90,92][id],dir:1,guardian:'g'+id,habitat:trips[biome(x,y)]}
+   ruin.guard=guardian;ruins.push(ruin);register(ruin)
+   for(const locked of [false,true]){
+    sites.push({x:x+(locked?0:-5),y:y+(locked?-3:4),kind:'chest',name:locked?'Cofre del guardián':'Cofre antiguo',
+     key:(locked?'vault':'cache')+id,lock:locked?guardian.guardian:null,
+     loot:locked?['stonemoon','mtice','stoneleaf','mtpsychic','candym','stonewater','stonethunder','stonefire'][id]:['ultraball','revive','super','duskball'][index],
+     count:locked?(tier?3:1):3})
+   }
+  }
+ }
+ function landmarkTile(p,x,y){
+  const a=abs(x),b=abs(y),h=hash(x,y,p.id||p.ground)
+  let object=null,solid=false,path=false
+  if(p.town){
+   path=a<=1||b<=1||a===6&&b<=6||dist(x,y)<3.5
+   if(y===-4&&a===6)object=x<0?'center':'shop'
+   else if(!x&&!y)object='board'
+   else if(y===8&&a===6)object='lodge'
+   else if(a===3&&[3,-3,-9,9].includes(y))object='lamp'
+   else if(a===10&&y===2)object='bench'
+   else if((a===11||b===11)&&a>1&&b>1)object=(a+b)%3?'hedge':p.tree
+   else if(a===9&&[6,-8].includes(y))object=p.tree
+   else if(!path&&h<.14)object='flowers'
+   solid=a>=4&&a<=8&&((y>=-7&&y<=-4)||(y>=6&&y<=8))
+  }else{
+   path=(a<=1||b<=1||a<=5&&b<=5&&h>.33)&&a<8&&b<8
+   if((x===-5&&y===4)||(!x&&y===-3))object='chest'
+   else if(!x&&y===-6)object='arch'
+   else if(a===3&&[-4,0,4].includes(y))object='pillar'
+   else if((a===7||b===7)&&a>1&&b>1&&h>.24)object=h>.6?'wall':'rubble'
+   else if(a===2&&y===-3)object='crystal'
+   else if(a>3&&b>1&&h<.16)object=h<.07?'stone':'reeds'
+  }
+  solid=solid||!!object&&!['flowers','stone','reeds'].includes(object)
+  return {i:p.ground??6,path,object,solid,water:false}
+ }
+ function chestArt(x,y){
+  const o=sites.find(s=>s.x===x&&s.y===y)
+  return stamp(cleared(o.key)?'opened':o.lock&&!cleared(o.lock)?'sealed':'chest',0)
+ }
+ function collect(o){
+  if(cleared(o.key))return message('Ya abriste este cofre.')
+  if(o.lock&&!cleared(o.lock))return message('Vence o captura al guardián para abrirlo.')
+  if(advSave.bag[o.loot]+o.count>999)return message('Haz espacio en la mochila.')
+  advSave.bag[o.loot]+=o.count
+  advSave.ruinFlags.push(o.key)
+  const xp=awardPlayer('find',o.lock?30:14)
+  persistAdventure();refreshQuickItems();albaSound.cue('find')
+  message(o.name+' · '+STORY_ITEMS[o.loot].n+' ×'+o.count+' · +'+xp+' EXP',3800)
+ }
  function pool(x,y){return ((x-6.6)/2.75)**2+((y-6)/2.28)**2<1}
  const trees=new Set(['oak','cherry','amber','pine','willow','palm','snow'])
  function field(x,y){
@@ -107,7 +186,9 @@ const valley=(()=>{
   return tile
  }
  function naturalTile(x,y){
-  const city=inside(x,y),i=city?0:biome(x,y),h=hash(x,y,11),a=abs(x),b=abs(y)
+  const p=landmark(x,y)
+  if(p)return landmarkTile(p,x-p.x,y-p.y)
+  const city=central(x,y),i=city?0:biome(x,y),h=hash(x,y,11),a=abs(x),b=abs(y)
   const path=a<2||b<2||(city&&(abs(a-6)<2&&y>=-4&&y<0||dist(x,y)<3.3))
   if(city){
    let object=village.get(x+y*100)
@@ -260,6 +341,52 @@ const valley=(()=>{
   if(k==='wall'||k==='tower')return masonry(k==='tower',s)
   shadow(1,1,7,3)
   switch(k){
+   case 'lodge':
+    shadow(0,1,36,6)
+    r(-31,-33,62,36,ink);r(-29,-31,58,32,'#eeb16f')
+    for(let y=-28;y<0;y+=5)r(-29,y,58,2,'#bf7953')
+    r(15,-51,9,23,ink);r(17,-49,5,15,'#ad6954')
+    for(let j=0;j<18;j++){
+     const w=25+floor(j*.7)
+     r(-w,-46+j,2*w,2,j%5===0?'#2a4856':'#387377')
+     r(-w+1,-46+j,w,1,j%5===1?'#9fe4bd':'#5daa99')
+    }
+    r(-36,-28,72,4,ink);r(-34,-27,68,1,gold)
+    for(const x of [-18,18]){
+     r(x-7,-19,14,14,brown);r(x-5,-17,10,10,'#ffec9d')
+     r(x,-17,1,10,brown);r(x-5,-13,10,1,brown)
+     for(let u=-6;u<=6;u+=4)flower(x+u,-4,'#ff91a3')
+    }
+    r(-6,-17,12,19,ink);r(-4,-15,8,16,brown);r(1,-8,2,2,gold);break
+   case 'arch':
+    for(const side of [-1,1]){
+     const x=side*23
+     shadow(x,1,12,4)
+     for(let j=0;j<6;j++){
+      const u=x-(j>3?(j-3)*4*side:0)
+      r(u-9,-8*j-7,18,8,ink);r(u-8,-8*j-7,15,7,'#958c76')
+      r(u-8,-8*j-7,8,6,'#d1c8a6');r(u-8,-8*j-7,13,1,light)
+     }
+     r(x-13,-34,26,5,'#6b695a');r(x-12,-35,24,3,'#b8b391')
+     for(let j=0;j<7;j++)r(x-10+j*3,-36,3,3+floor(hash(j,side)*15),j%2?'#49905b':'#7cb351')
+     r(x-10,-4,21,5,ink);r(x-9,-5,19,3,'#b3ab91')
+    }
+    for(let j=0;j<11;j++){
+     const w=6-abs(j-5);r(-w,-52+j,w*2,1,'#294953');r(1-w,-52+j,w,1,'#70eee4')
+    }
+    break
+   case 'rubble':
+    for(let j=0;j<3;j++){r(-8+j*4,-3-j*4,11,5,ink);r(-7+j*4,-3-j*4,8,4,j===2?'#7c9955':'#aca68e')}break
+   case 'sealed':case 'opened':case 'chest':{
+    const open=k==='opened',metal=k==='sealed'?'#bdadff':gold
+    r(-10,-11,21,13,ink);r(-9,-10,19,10,brown)
+    r(-10,open?-18:-14,21,8,ink);r(-9,open?-17:-13,19,5,open?'#654546':'#dd7745')
+    for(const x of [-7,6])r(x,-12,2,12,metal)
+    r(-9,-8,19,2,metal)
+    if(open)r(-8,-10,17,4,'#271f34')
+    else{r(-3,-9,7,6,metal);r(0,-8,2,3,ink);r(-5,-18,1,7,light);r(-8,-15,7,1,light)}
+    break
+   }
    case 'stump':
     r(-5,-4,11,6,'#663c2b');r(-3,-3,2,5,'#ad6740')
     oval(0,-4,6,3,'#794527');oval(0,-4,5,2,'#f6c279');oval(0,-4,2,1,'#bd793a')
@@ -497,12 +624,12 @@ const valley=(()=>{
  // Several creatures can search the same corridor within one frame.
  const passages=new Map()
  function roamingTile(x,y,water){
-  if(inside(x,y)||x< -HALF||x>=HALF||y< -HALF||y>=HALF)return false
+  if(central(x,y)||landmark(x,y)||x< -HALF||x>=HALF||y< -HALF||y>=HALF)return false
   const key=y*SIZE+x
   let kind=passages.get(key)
   if(kind===undefined){
    const t=field(x,y)
-   kind=t.solid?0:t.water?2:1
+   kind=t.water?2:t.solid?0:1
    if(passages.size>=8192)passages.clear()
    passages.set(key,kind)
   }
@@ -513,15 +640,18 @@ const valley=(()=>{
   for(let i=0;i<4;i++)for(let j=0;j<9;j++){
    const x=bx*B+(i%2)*8+floor(hash(bx,by,j*8+i+32)*8)
    const y=by*B+floor(i/2)*8+floor(hash(by,bx,j*8+i+65)*8)
-   if(inside(x,y)||!legal(x,y))continue
+   if(central(x,y)||landmark(x,y))continue
+   const tile=field(x,y)
+   if(tile.solid&&!tile.water)continue
    if(hash(bx,by,932+i)<.20)break
-   const water=afloat(x,y),t=trips[biome(x,y)],pool=t.poolKey||t.id
+   const water=!!tile.water,t=trips[tile.i],pool=t.poolKey||t.id
    const rng=brushRandom(floor(hash(x,y,61)*1e8)),distance=dist(x,y)/SCALE
    const bonus=floor(Math.max(0,distance-35)**.65*.32)
    let lv=Math.min(100,t.lv[0]+floor(rng()*(1+t.lv[1]-t.lv[0]))+bonus)
-   let species=wildSpeciesAt(pool,lv,rng)
-   if(distance>32&&rng()<.055){
-    const pursuer=water?289:({hills:232,dunes:232,cavern:187,ruins:187,forest:64,grove:116}[pool]||[64,116,232,187][floor(rng()*4)])
+   let species=wildSpeciesAt(pool,lv,rng,water)
+   if(distance>32&&rng()<.08){
+    const alphas=water?alphaPools.water:alphaPools[pool]||alphaPools.other
+    const pursuer=alphas[floor(rng()*alphas.length)]
     const elite=clamp(lv+12,32,100)
     if(allowWildStage(pursuer,elite,rng)){species=pursuer;lv=elite}
    }
@@ -666,11 +796,16 @@ const valley=(()=>{
    if(!o.leaving&&visible(o.x,o.y))seen.push(o)
    if(canReach(o)&&(!near||(o.hunting&&!near.hunting)||!!o.hunting===!!near.hunting&&gap(o)<gap(near)))near=o
   }
+  for(const {guard} of ruins){
+   if(!visible(guard.x,guard.y)||cleared(guard.guardian))continue
+   localWild.push(guard)
+   if(canReach(guard))near=guard
+  }
   setPursuit(!!alert?.hunting)
   const alarm=$('alarm47')
   alarm.hidden=!alert
   if(alert){
-   const name=D[alert.species-1][0]
+   const name='Alfa '+D[alert.species-1][0]
    const text=alert.hunting?'¡'+name+' te persigue!':name+' te observa · '+Math.ceil(3-alert.alert)+' s'
    if(alarm.textContent!==text)alarm.textContent=text
   }
@@ -697,7 +832,12 @@ const valley=(()=>{
   g.save();g.translate(x,y-(o.walking?round(2*abs(sin(tick*3))):0));g.scale(-o.dir,1)
   g.drawImage(wildAtlas,id%20*64+l,floor(id/20)*64+t,w,h,round(-w*size/2),-round(h*size),round(w*size),round(h*size))
   if(o.water){r(-8,-1,17,2,'#e8fffd');r(-6,1,11,1,'#62c5ce')}
-  if(o.danger||near===o){
+  if(o.guardian){
+   const y=-round(h*size)-12
+   r(-6,y+2,13,6,ink);r(-5,y+3,11,4,gold)
+   for(const u of [-5,0,5])r(u-1,y,3,4,light)
+   r(-1,y+4,3,2,'#a94142')
+  }else if(o.danger||near===o){
    const top=-round(h*size)-14
    if(o.danger){
     oval(0,top+4,6,6,ink);oval(0,top+4,5,5,o.hunting?'#cf2939':'#da5830')
@@ -728,11 +868,30 @@ const valley=(()=>{
    r(x-14,y-3,4,2,light);r(x+11,y-3,4,2,light)
   }
  }
+ function namePlate(g,o,x,y,scale){
+  const unit=g.canvas.width/viewportW
+  if(x<0||x>g.canvas.width||y<0||y-32*scale>g.canvas.height)return
+  g.save()
+  g.scale(unit,unit)
+  g.font='bold 13px system-ui'
+  const width=Math.ceil(g.measureText(o.name).width)+22
+  const left=clamp(round(x/unit-width/2),2,viewportW-width-2)
+  const top=Math.max(3,round((y-(afloat(o.x,o.y)?37:33)*scale)/unit)-24)
+  g.fillStyle='#0b2435ed'
+  g.beginPath();g.roundRect(left,top,width,21,8);g.fill()
+  g.fillStyle=arrowColors[o.id-1];g.beginPath();g.arc(left+8,top+10.5,3,0,Math.PI*2);g.fill()
+  g.fillStyle='#fffbed';g.textAlign='left';g.textBaseline='middle'
+  g.fillText(o.name,left+14,top+10.5)
+  g.restore()
+ }
  const radar=$('radar46'),rg=radar.getContext('2d'),underlay=canvas(69,69),ug=underlay.getContext('2d')
  let radarX=Infinity,radarY=Infinity,lastRadar=-1
  function updateRadar(time){
-  if(time-lastRadar<105&&time>lastRadar)return
+  const rear=pursuit&&CFG.rearCamera
+  if(time-lastRadar<(rear?60:105)&&time>lastRadar&&rear===$('miniBtn').classList.contains('rear61'))return
   lastRadar=time
+  $('miniBtn').classList.toggle('rear61',rear)
+  if(rear)return perspective(time,true)
   const x=round(player.x),y=round(player.y)
   if(x!==radarX||y!==radarY){
    // Reuse the overlapping rectangle. Walking one tile only reveals 69 new cells.
@@ -758,7 +917,7 @@ const valley=(()=>{
    rg.fillStyle=color;rg.fillRect(round(u)-r,round(v)-r,r*2,r*2)
   }
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
-  for(const [j,site] of sites.entries())dot(site,['#ffd966','#ff605e','#60cdeb'][j],3)
+  for(const site of sites)if(!cleared(site.key))dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',chest:'#db9bff'})[site.kind],3)
   drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
  }
  const arrowColors=['#ff514d','#37d5ff','#d392ff','#ffcc34','#53ee8c','#ff86c4']
@@ -798,7 +957,7 @@ const valley=(()=>{
    $('players57').replaceChildren(...[self,...visitors.map(q=>q.id)].map(id=>{
     const el=document.createElement('span')
     el.style.setProperty('--marker',arrowColors[id-1])
-    el.textContent=id===self?'Tú'+(membership?' · J'+id:''):'J'+id
+    el.textContent=id===self?'Tú'+(membership?' · J'+id:''):visitors.find(q=>q.id===id).name+' · J'+id
     return el
    }))
   }
@@ -872,7 +1031,7 @@ const valley=(()=>{
   if(!model)all.push({x:player.x,y:player.y,k:'player'})
   all.sort((a,b)=>a.y-b.y||a.x-b.x)
   for(const o of all){
-   const x=round(o.x*T),y=round(o.y*T)
+   const x=o.k==='peer'?o.x*T:round(o.x*T),y=o.k==='peer'?o.y*T:round(o.y*T)
    if(o.k==='wild'){
     drawResident(g,o,x,y,tick)
    }else if(o.k==='player'){
@@ -882,13 +1041,14 @@ const valley=(()=>{
     explorer(g,0,0,player,advSave.avatar,model?0:frame)
     g.restore()
    }else if(o.k==='peer'){
-    explorer(g,x,y,o,o.avatar,o.walking?1+floor(time/120)%4:0)
-    c=g;r(x-10,y-39,21,10,'#5f388e')
-    g.font='bold 8px system-ui';g.fillStyle='white';g.textAlign='center';g.fillText('J'+o.id,x,y-31)
+    g.save();g.translate(x,y);explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0);g.restore()
+    g.save();g.resetTransform()
+    namePlate(g,o,offsetX+x*scale,offsetY+y*scale,scale)
+    g.restore()
    }else{
     const hidesPlayer=!model&&o.y>player.y&&o.y-player.y<2.5&&abs(o.x-player.x)<1.35
     if(hidesPlayer)g.globalAlpha=.47
-    g.drawImage(o.pic,x-56,y-68)
+    g.drawImage(o.k==='chest'?chestArt(o.x,o.y):o.pic,x-56,y-68)
     if(hidesPlayer)g.globalAlpha=1
     if(o.k==='board')AlbaCycle.plaque(g,x,y)
     if(o.k==='fountain'){
@@ -955,7 +1115,8 @@ const valley=(()=>{
  // Perspective floor sampled from nearby world chunks. Props share the map's sprites.
  let yaw=0,look=null,yawDelta=0
  let skyKey=''
- const backdrop=canvas(1,1)
+ const backdrop=canvas(1,1),rearSky=canvas(1,1),rearGround=terrainCache()
+ let rearKey=''
  const floor54=canvas(1120,480),fg=floor54.getContext('2d'),lens=canvas(1,1),lg=lens.getContext('2d')
  CFG.fov=clamp(Number(CFG.fov)||80,55,105)
  function angleControls(){
@@ -981,30 +1142,32 @@ const valley=(()=>{
   else delete player.yaw
   reset();draw(performance.now())
  }
- function perspective(time){
+ function perspective(time,rear=false){
   const res=Math.min(1,(CFG.graphics==='low'?448:CFG.graphics==='medium'?576:720)/Math.max(view.width,view.height))
-  const w=round(view.width*res),h=round(view.height*res)
-  if(lens.width!==w||lens.height!==h){lens.width=w;lens.height=h}
-  const g=lg,co=cos(yaw),si=sin(yaw),px=player.x,py=player.y
-  const horizon=round(h*.41),f=Math.max(w,h)/(2*Math.tan(CFG.fov*Math.PI/360))
+  const w=rear?radar.width:round(view.width*res),h=rear?radar.height:round(view.height*res)
+  if(!rear&&(lens.width!==w||lens.height!==h)){lens.width=w;lens.height=h}
+  const angle=rear?heading(player)+Math.PI:yaw
+  const g=rear?rg:lg,co=cos(angle),si=sin(angle),px=player.x,py=player.y
+  const horizon=round(h*.41),f=Math.max(w,h)/(2*Math.tan((rear?94:CFG.fov)*Math.PI/360))
   const tick=reducedFX()?0:time*.003,eye=1.17
-  const far=26,key=[w,h,f,yaw].join()
-  if(skyKey!==key){
-   skyKey=key
-   backdrop.width=w;backdrop.height=horizon+1
-   const g=backdrop.getContext('2d')
+  const far=rear?15:26,key=[w,h,f,angle].join(),skyLayer=rear?rearSky:backdrop
+  if((rear?rearKey:skyKey)!==key){
+   if(rear)rearKey=key
+   else skyKey=key
+   skyLayer.width=w;skyLayer.height=horizon+1
+   const g=skyLayer.getContext('2d')
    const sky=g.createLinearGradient(0,0,0,horizon)
    sky.addColorStop(0,'#509cce');sky.addColorStop(.72,'#b5e7ee');sky.addColorStop(1,'#ffefcc')
    g.imageSmoothingEnabled=false;g.fillStyle=sky;g.fillRect(0,0,w,horizon+1)
    c=g
    // Distant ridgelines follow the heading, even when turning in place.
    for(let j=0;j<2;j++)for(let x=0;x<w;x+=2){
-    const a=yaw+Math.atan((x-w/2)/f)
+    const a=angle+Math.atan((x-w/2)/f)
     const v=h*(.076+.04*sin(a*11+j*4)+.024*sin(a*25)+.009*sin(a*63)-j*.028)
     r(x,horizon-v,2,v+1,j?'#87b9ac':'#9ec2c7')
    }
   }
-  g.imageSmoothingEnabled=false;g.drawImage(backdrop,0,0)
+  g.imageSmoothingEnabled=false;g.drawImage(skyLayer,0,0)
   fg.resetTransform();fg.fillStyle='#accfbe';fg.fillRect(0,0,floor54.width,480)
   fg.imageSmoothingEnabled=false
   fg.setTransform(co,-si,si,co,floor54.width/2,464)
@@ -1020,7 +1183,7 @@ const valley=(()=>{
    Math.max(-extent,floor((Math.min(p,end-abs(side))-3)/B)),
    Math.min(extent-1,floor((Math.max(p,end+abs(side))+3)/B))]
   const [left,right]=bounds(px,bx,halfWidth*co),[top,bottom]=bounds(py,by,halfWidth*si)
-  fg.drawImage(perspectiveGround(left,top,right,bottom),(left*B-px)*T-8,(top*B-py)*T-8)
+  fg.drawImage((rear?rearGround:perspectiveGround)(left,top,right,bottom),(left*B-px)*T-8,(top*B-py)*T-8)
   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
    const dx=i*B+7.5-px,dy=j*B+7.5-py,z=si*dx-co*dy
    if(z< -12||z>far+12||abs(dx*co+dy*si)>Math.max(0,z+12)*w/(2*f)+12)continue
@@ -1052,7 +1215,7 @@ const valley=(()=>{
    const apparent=actor||sign?Math.min(size,h*.42):size
    const y=horizon+eye*apparent,scale=apparent/T
    g.save()
-   g.globalAlpha=clamp((far-z)/15,0,1)
+   g.globalAlpha=clamp((far-z)/(rear?5:15),0,1)
    g.translate(round(x),round(y));g.scale(scale,scale)
    if(o.k==='wild')drawResident(g,o,0,0,tick)
    else if(o.k==='peer')explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0)
@@ -1060,11 +1223,16 @@ const valley=(()=>{
    else{
     if(sign)g.scale(.64,.64)
     if(o.k==='wall')g.scale(1.45,1)
-    g.drawImage(o.pic,-56,-68)
+    g.drawImage(o.k==='chest'?chestArt(o.x,o.y):o.pic,-56,-68)
     if(sign)AlbaCycle.plaque(g,0,0)
    }
    g.restore()
+   if(!rear&&o.k==='peer'){
+    g.save();g.globalAlpha=clamp((far-z)/6,0,1)
+    namePlate(g,o,x,y,scale);g.restore()
+   }
   }
+  if(rear)return
   ctx.resetTransform();ctx.imageSmoothingEnabled=false;ctx.drawImage(lens,0,0,view.width,view.height)
  }
 
@@ -1162,8 +1330,9 @@ const valley=(()=>{
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
   const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
-  arrival(town?'Villa Alba':t.name,town?'#ffdeb3':colors[trips.indexOf(t)][2])
-  set('region45',town?'Villa Alba':t.name)
+  const place=zoneName(round(player.x),round(player.y))||t.name
+  arrival(place,town?'#ffdeb3':colors[trips.indexOf(t)][2])
+  set('region45',place)
   set('status45','Nv. '+playerRank()+(CFG.coordinates?'  ·  '+round(player.x)+', '+(-round(player.y)):''))
   const hp=advSave.trainerHP
   if($('hp47').value!==hp){
@@ -1171,7 +1340,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?'Combatir · '+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -1241,6 +1410,10 @@ const valley=(()=>{
   }))return
   if(time>=nextGrowth){regrow();nextGrowth=time+5000}
   move(dt)
+  if(membership&&window.POKE_FIREBASE?.databaseURL&&time>=nextPacket){
+   nextPacket=time+85
+   FirebaseParty.move(membership.token,locationPacket())
+  }
   if(!panel.classList.contains('on')||modal)return
   recover(dt);wander(dt);controls();updateRadar(time)
   if(lastMessage&&time>lastMessage){$('hint45').hidden=true;lastMessage=0}
@@ -1257,6 +1430,7 @@ const valley=(()=>{
   }
   AlbaCycle.enter()
   advSave.timber??={}
+  advSave.ruinFlags??=[]
   refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
   poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)
   regrow()
@@ -1335,7 +1509,7 @@ const valley=(()=>{
   persistAdventure()
   forage(chosen)
   if(encounterBusy){
-   withdraw(chosen,30000)
+   if(!chosen.guardian)withdraw(chosen,30000)
    near=null;hitDelay=2
   }
  }
@@ -1348,7 +1522,8 @@ const valley=(()=>{
    return message('No hay nada al alcance.',1300)
   }
   reset();player.dir=2;persistAdventure()
-  if(o.kind==='center')interior.enter('center')
+  if(o.kind==='chest')collect(o)
+  else if(o.kind==='center')interior.enter('center')
   else if(o.kind==='shop')openShop()
   else openAtlas()
  }
@@ -1378,7 +1553,7 @@ const valley=(()=>{
    const area=region(),lead=advSave.party.find(r=>makeStoryMon(r).hp>0)
    return Array.from({length:n},(_,i)=>{
     const lv=near&&!i?near.lv:clamp((lead?.lv||5)+2-i,1,100)
-    return storyEntry(near&&!i?near.species:wildSpeciesAt(area.poolKey||area.id,lv),lv)
+    return storyEntry(near&&!i?near.species:wildSpeciesAt(area.poolKey||area.id,lv,Math.random,near?.water??afloat(player.x,player.y)),lv)
    })
   }
  })
@@ -1389,7 +1564,7 @@ const valley=(()=>{
   $('enter46').hidden=!!membership;$('joined46').hidden=!membership
   $('multi46').dataset.live=String(!!membership)
   $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
-  $('code46').textContent=membership?'Sala '+membership.code+(window.POKE_FIREBASE?.databaseURL&&membership.id===1?' · Anfitrión':''):''
+  $('code46').textContent=membership?'Sala '+membership.code+(membership.host?' · Anfitrión':''):''
   if(membership)$('message46').textContent='Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
  }
  function leave(){
@@ -1398,11 +1573,29 @@ const valley=(()=>{
   report()
   if(old)request('leave',old).catch(()=>{})
  }
+ function receivePlayers(peers){
+   const now=performance.now()
+   visitors=peers.map(p=>{
+    const av=defaultAvatar()
+    for(const o of OPTIONS)if(Number.isInteger(p.look[o.k])&&o.names[p.look[o.k]]!==undefined)av[o.k]=p.look[o.k]
+    const prev=visitors.find(v=>v.id===p.id)
+    av.name=typeof p.name==='string'?p.name.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,12):''
+    if(typeof p.sprite==='string'&&p.sprite&&getPixelSprite(p.sprite)){
+     av.customSprite=p.sprite;av.customActive=true
+    }
+    const samples=p.samples||[{x:prev?.x??p.x,y:prev?.y??p.y,t:now-280},{x:p.x,y:p.y,t:now}]
+    return {...p,samples,name:av.name||'J'+p.id,k:'peer',avatar:av}
+   })
+ }
+ function locationPacket(){return {x:player.x,y:player.y,dir:player.dir,heading:heading(player)}}
+ let nextPacket=0
  async function request(action,session){
   if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde una página web.')
   const look={}
   for(const o of OPTIONS)look[o.k]=advSave.avatar[o.k]
-  const data={...session,action,look,position:{x:player.x,y:player.y,dir:player.dir,heading:heading(player)}}
+  const avatar=advSave.avatar
+  const sprite=avatar.customActive!==false?avatar.customSprite||'':''
+  const data={...session,action,look,sprite,name:avatar.name.slice(0,12),position:locationPacket(),receive:receivePlayers}
   if(window.POKE_FIREBASE?.databaseURL===null)throw Error('Falta configurar la URL de Realtime Database.')
   if(window.POKE_FIREBASE?.databaseURL)return FirebaseParty.request(data)
   const response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})
@@ -1422,16 +1615,17 @@ const valley=(()=>{
    const result=await request(action,membership?{...membership,cmd:cmd||{}}:{code})
    if(stamp!==epoch)return
    const {id,code:roomId,token}=result
-   membership={id,code:roomId,token}
-   visitors=result.peers.map(p=>{
-    const av=defaultAvatar()
-    for(const o of OPTIONS)if(Number.isInteger(p.look[o.k])&&o.names[p.look[o.k]]!==undefined)av[o.k]=p.look[o.k]
-    const prev=visitors.find(v=>v.id===p.id)
-    return {...p,k:'peer',avatar:av,px:prev?.px??p.x,py:prev?.py??p.y}
-   })
+   membership={id,code:roomId,token,host:result.host}
+   if(result.changed){
+    friends.clear()
+    if(advSave.pending52)Friends.recover(()=>report())
+    message(result.host?'Ahora eres el anfitrión':'Cambio de anfitrión · Sala activa')
+   }
+   receivePlayers(result.peers)
    if(modal===$('atlas45')&&!scheduled){scheduled=true;requestAnimationFrame(paintMap)}
    report()
-   friends.update(result,!!cmd)
+   if(result.spriteError)$('message46').textContent=result.spriteError
+   friends.update({...result,peers:visitors},!!cmd)
    timer=setTimeout(()=>sync(),queued?0:document.hidden?5000:280)
   }catch(error){
    if(stamp!==epoch)return
@@ -1452,11 +1646,15 @@ const valley=(()=>{
  $('quit46').onclick=()=>{leave();$('message46').textContent='Has dejado la sala.'}
  $('rally46').onclick=requestTravel
  function partyActors(){
+  // Render a little behind real time so packet jitter doesn't change walking speed.
+  const t=performance.now()-(window.POKE_FIREBASE?.databaseURL?140:280)
   return visitors.map(p=>{
-   const d=dist(p.px-p.x,p.py-p.y)
-   if(d>6){p.px=p.x;p.py=p.y}
-   p.px+=(p.x-p.px)*.22;p.py+=(p.y-p.py)*.22
-   return {...p,x:p.px,y:p.py,walking:d>.1}
+   const path=p.samples
+   let i=1
+   while(i<path.length&&path[i].t<t)i++
+   const a=path[i-1],b=path[i]||a
+   const f=clamp((t-a.t)/Math.max(1,b.t-a.t),0,1)
+   return {...p,x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,walking:b!==a&&(a.x!==b.x||a.y!==b.y)}
   })
  }
  const hud=$('hud46'),pad=$('pad46'),thumb=pad.firstElementChild,parts=[...hud.children]
@@ -1604,7 +1802,7 @@ const valley=(()=>{
   const x=player.x+(e.clientX-view.clientWidth/2)/ratio/T,y=cameraY()+(e.clientY-view.clientHeight/2)/ratio/T
   const target=localWild.find(o=>dist(x-o.x,y-o.y+.5)<1.2)
   if(target&&canReach(target))return search(target)
-  const site=sites.find(o=>abs(x-o.x)<(o.kind==='board'?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='board'?2.5:4.1))
+  const site=sites.find(o=>abs(x-o.x)<(o.kind==='chest'?0.75:o.kind==='board'?1.15:3)&&y<=o.y+.3&&y>=o.y-(o.kind==='chest'?1:o.kind==='board'?2.5:4.1))
   if(site){
    if(site===focus)return interact()
    if(CFG.tapMove)navigate(site.x,site.y+1,site)
@@ -1679,8 +1877,8 @@ const valley=(()=>{
   const px=x=>round(320+(x-mx)*s),py=y=>round(320+(y-my)*s)
   if(span<=64){
    scene(ac,mx,my,s/T,0,true)
+   for(const o of sites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y-(o.kind==='board'?2.6:5.1)),o.name)
    if(abs(mx)<span/2+12&&abs(my)<span/2+12){
-    for(const o of sites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2)mapLabel(px(o.x),py(o.y-(o.kind==='board'?2.6:5.1)),o.name)
     for(const [x,y,t] of [[0,-12,'N'],[12,0,'E'],[0,12,'S'],[-12,0,'O']])if(abs(x-mx)<span/2&&abs(y-my)<span/2)mapLabel(px(x),py(y),t)
    }
   }else{
@@ -1692,8 +1890,16 @@ const valley=(()=>{
    }
    if(abs(mx)<span/2&&abs(my)<span/2)mapLabel(px(0),py(0)-25,'Villa Alba')
   }
+  for(const p of [...towns,...ruins]){
+   if(span<=64||abs(p.x-mx)>=span/2||abs(p.y-my)>=span/2||!p.town&&level===0)continue
+   const x=px(p.x),y=py(p.y),r=level===0?4:8
+   ac.save();ac.translate(x,y);if(!p.town)ac.rotate(Math.PI/4)
+   ac.fillStyle=ink;ac.fillRect(-r,-r,2*r,2*r)
+   ac.fillStyle=p.town?'#ffe589':'#dab5ff';ac.fillRect(2-r,2-r,2*r-4,2*r-4);ac.restore()
+   if(span<=2560)mapLabel(x,y-27,p.name,p.town?'#195547':'#50385f')
+  }
   drawArrows(ac,q=>px(q.x),q=>py(q.y),true)
-  $('scale45').textContent=span.toLocaleString('es')+' × '+span.toLocaleString('es')+' casillas · '+(inside(mx,my)?'Villa Alba':trips[biome(mx,my)].name)
+  $('scale45').textContent=span.toLocaleString('es')+' × '+span.toLocaleString('es')+' casillas · '+(zoneName(mx,my)||trips[biome(mx,my)].name)
   $('minus45').disabled=!level;$('plus45').disabled=level===spans.length-1
  }
  function mapTo(z,x=mx,y=my){level=clamp(z,0,spans.length-1);mx=x;my=y;paintMap()}
@@ -1703,6 +1909,10 @@ const valley=(()=>{
    const node=document.createElement('span'),key=document.createElement('i')
    key.style.background=colors[i][0];node.append(key,t.name);return node
   }))
+  for(const [name,color] of [['Pueblos','#ffe589'],['Ruinas','#dab5ff']]){
+   const node=document.createElement('span'),key=document.createElement('i')
+   key.style.background=color;node.append(key,name);$('legend45').append(node)
+  }
   grab=null;local?mapTo(spans.length-2,player.x,player.y):mapTo(0,0,0)
  }
  $('total45').onclick=()=>mapTo(0,0,0)

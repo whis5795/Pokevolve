@@ -66,7 +66,7 @@ const Friends=(()=>{
   function update(r,reply){
    if(reply)busy=false
    if(!game&&r.game&&r.game.ids[0]!==r.id&&!api.visible())api.notify()
-   me=r.id;game=r.game;peers=r.peers.map(p=>p.id)
+   me=r.id;game=r.game;peers=r.peers.map(p=>[p.id,p.name])
    $('multi46').classList.toggle('invite52',!!game)
    if(reply)notice=r.warning
    // Keep the local form and target selection while other players make choices.
@@ -111,7 +111,7 @@ const Friends=(()=>{
   }
   function lobby(){
    if(!peers.length)return node(root,'p','Comparte el código con tus amigos. Esperando jugadores…')
-   const options=peers.map(i=>[i,'Jugador '+i])
+   const options=peers.map(([id,name])=>[id,name==='J'+id?name:name+' · J'+id])
    const mode=select(root,'Actividad',Object.entries(modes))
    const rows=node(root,'div','', 'grid52')
    function setup(){

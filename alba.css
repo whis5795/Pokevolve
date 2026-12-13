@@ -194,3 +194,5 @@ dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
  #s_title.on #tm .row:first-child{min-height:42px;font-size:15px}
  #last58{font-size:12px;margin-bottom:6px}
 }
+#valley #miniBtn.rear61{border-color:#ff917a;box-shadow:0 0 12px #d02f41a8}
+#valley #miniBtn.rear61::after{content:'ATRÁS';background:#661c32e8;color:#fff4dc;font:800 10px system-ui;letter-spacing:.04em}
