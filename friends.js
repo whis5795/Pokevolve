@@ -4,10 +4,15 @@ const Friends=(()=>{
  const name=m=>(m.shiny?'✦ ':'')+D[m.id-1][0]+' · Nv. '+m.lv
  function preview(out,inc){
   const {party,bag,money}=advSave
+  if(![out,inc].every(o=>Number.isSafeInteger(o?.cash)&&o.cash>=0&&o.cash<=1e9))throw Error('Importe inválido.')
   const next={party:party.slice(),bag:{...bag},money:money-out.cash+inc.cash}
   if(out.cash>money||out.count>(bag[out.item]||0))throw Error('Saldo o cantidad insuficiente.')
   if(out.item)next.bag[out.item]-=out.count
-  if(inc.item&&(next.bag[inc.item]+=inc.count)>999)throw Error('No hay espacio en la mochila.')
+  if(inc.item){
+   if(!Object.hasOwn(STORY_ITEMS,inc.item)||!Number.isInteger(inc.count)||inc.count<1)throw Error('Objeto inválido.')
+   next.bag[inc.item]=(next.bag[inc.item]||0)+inc.count
+   if(next.bag[inc.item]>999)throw Error('No hay espacio en la mochila.')
+  }
   if(out.mon){
    const index=party.findIndex(m=>m.uid===out.uid)
    if(index<0)throw Error('El equipo ha cambiado.')
@@ -90,7 +95,7 @@ const Friends=(()=>{
     const title=node(row,'div')
     node(title,'b',seat?trainer(seat):n)
     node(title,'small',seat?'En tu sala · J'+seat:'Fuera de esta sala')
-    if(seat)button(row,'Invitar',()=>{preferred=seat;address.open=false;paint()})
+    if(seat)button(row,'Invitar',()=>{preferred=seat;tab='play';address.open=false;paint()})
     const remove=button(row,'Quitar',()=>{
      if(remove.textContent==='Quitar'){remove.textContent='¿Seguro?';return}
      contacts.delete(uid);saveContacts();paint()
@@ -113,7 +118,7 @@ const Friends=(()=>{
    const from=game.ids[0],uid=game.uid
    badge(toast,from)
    const info=node(toast,'div')
-   node(info,'b',trainer(from));node(info,'small',modes[game.mode])
+   node(info,'b',trainer(from));node(info,'small',modes[game.mode]+(game.balanced?' · Nv. 50':''))
    const actions=node(toast,'div')
    button(actions,'Aceptar',()=>{
     if(uid!==game?.uid||!api.available())return
@@ -135,6 +140,9 @@ const Friends=(()=>{
   }
   function clear(){
    identities.clear();toast.hidden=true;preferred=0
+   trail=null;route=[];joined=0;trailHud.hidden=true
+   roster=[];received.clear();selection=[];rematch=null;tracking=null;signal=null;signalNext=0;signalUntil=0
+   direction.hidden=signalToast.hidden=true;tab='play';lastParty=''
    game=null;me=0;peers=[];stamp='';busy=false;out=null;notice=''
    $('multi46').classList.remove('invite52');paint()
   }
@@ -149,7 +157,14 @@ const Friends=(()=>{
    for(const p of r.peers)if(p.account)identities.set(p.id,p.account)
    portraits.clear()
    for(const p of r.peers)portraits.set(p.id,p.avatar)
-   me=r.id;game=r.game;peers=r.peers.map(p=>[p.id,p.name])
+   roster=r.peers;hostId=r.hostId
+   me=r.id;syncTrail();game=r.game;peers=r.peers.map(p=>[p.id,p.name])
+   if(game){
+    const key=game.uid+game.phase+game.turn
+    if(key!==lastParty||Number.isFinite(game.leftMs))lastDeadline=performance.now()+(game.leftMs??120000)
+    lastParty=key
+   }
+   live()
    promptInvite()
    if(game?.mode==='friend'&&game.accepted&&saved!==game.uid){
     const seat=game.ids.find(i=>i!==me),uid=identities.get(seat)
@@ -160,7 +175,7 @@ const Friends=(()=>{
    if(reply)notice=r.warning
    // Keep the local form and target selection while other players make choices.
    const next=JSON.stringify(game?[game.uid,game.phase,game.turn,game.picked.includes(me)&&game.picked.length,
-    game.confirmed,game.ordered.includes('J'+me)]:[peers,[...identities]])
+    game.confirmed,game.ordered.includes('J'+me)]:[peers,[...identities],hostId,roster.map(p=>[p.quiet,p.session,p.level,p.state==='busy'||p.state==='battle'])])
    if(stamp!==next||reply){
     stamp=next
     if(game?.phase==='end'&&advSave.pending52)recover(paint)
@@ -213,45 +228,269 @@ const Friends=(()=>{
    const box=node(parent,'span','','art63')
    box.innerHTML=itemIconArt(key)
   }
+  const signals={here:'Ven aquí',help:'Necesito ayuda',ready:'Todo listo',wait:'Esperadme',goal:'Destino del grupo'}
+  const states={field:'Explorando',battle:'En combate',busy:'En actividad',menu:'En menú'}
+  let roster=[],hostId=0,mode='duel',balanced=false,quiet=false,muted=false
+  let rematch=null,selection=[],signal=null,signalUntil=0,signalNext=0,tracking=null,tab='play'
+  let lastParty='',lastDeadline=0
+  const received=new Map()
+  const ping=()=>performance.now()<signalUntil?signal:null
+  const direction=node($('notices54'),'button','','compass69')
+  direction.hidden=true
+  const signalToast=node($('notices54'),'button','','compass69')
+  signalToast.hidden=true
+  const text=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value}
+  function identity(p){return p.account||p.session||p.id}
+  function activeSignal(p){
+   const s=p.ping
+   return s&&Object.hasOwn(signals,s.kind)&&Number.isSafeInteger(s.n)&&[s.x,s.y].every(x=>Number.isInteger(x)&&Math.abs(x)<=20480)?s:null
+  }
+  // El anfitrión comparte solo la parada activa. La lista privada se copia al salir de ruta.
+  let route=[],trail=null,joined=0
+  const trailHud=node($('notices54'),'button','','compass69 route69')
+  trailHud.hidden=true
+  trailHud.onclick=()=>{if(api.available()){tab='map';api.openRoom()}}
+  function validTrail(t){
+   return t&&Number.isSafeInteger(t.n)&&t.n>0&&[t.x,t.y].every(v=>Number.isInteger(v)&&Math.abs(v)<=20480)
+    &&[t.step,t.total,t.here,t.count].every(Number.isInteger)&&t.step>=1&&t.step<=t.total&&t.total<=8
+    &&t.here>=0&&t.here<=t.count&&t.count<=6&&t.count>0&&typeof t.done==='boolean'
+  }
+  function syncTrail(){
+   const prev=trail,wasDone=trail?.done
+   if(hostId!==me){
+    route=[]
+    const t=roster.find(p=>p.id===hostId)?.trail
+    trail=validTrail(t)?t:null
+    if(trail?.n!==joined)joined=0
+    if(trail&&prev?.n!==trail.n&&!muted)api.message('Nueva ruta · Multijugador → Expedición')
+   }else if(!route.length){
+    trail=null;joined=0
+   }else if(!trail.done){
+    const party=[advSave.position,...roster.filter(p=>p.joined===joined)]
+    const here=party.filter(p=>Math.hypot(p.x-trail.x,p.y-trail.y)<=4).length
+    trail.count=party.length;trail.here=here
+    if(here>=2&&here===party.length){
+     if(trail.step===route.length)trail.done=true
+     else Object.assign(trail,route[trail.step],{step:trail.step+1,here:0})
+    }
+   }
+   if(joined&&trail?.done&&!wasDone)api.message('¡Ruta completada en equipo!')
+  }
+  function trailClick(){
+   if(hostId===me){
+    if(trail){route=[];trail=null;joined=0}
+    else{
+     route=advSave.pins.slice(0,8).map(({x,y})=>({x,y}))
+     if(!route.length)return
+     joined=crypto.getRandomValues(new Uint32Array(1))[0]+1
+     trail={...route[0],step:1,total:route.length,n:joined,here:0,count:1,done:false}
+    }
+   }else joined=joined?0:trail?.n||0
+   live();api.flush()
+  }
+  function showTrail(){
+   const stage=trail?'Parada '+trail.step+'/'+trail.total+' · '+trail.here+'/'+trail.count+' cerca':''
+   trailHud.hidden=!joined||!trail||trail.done||!!tracking
+   if(!trailHud.hidden)text(trailHud,stage+' · '+api.distance(trail))
+   const action=$('trailAction69')
+   if(!action)return
+   const owner=me===hostId
+   action.hidden=!owner&&(!trail||trail.done)
+   action.disabled=busy||owner&&!trail&&!advSave.pins?.length
+   text(action,owner?(trail?trail.done?'Cerrar ruta':'Cancelar ruta':'Iniciar ruta con mis marcas'):joined?'Salir de la ruta':'Unirme a la ruta')
+   text($('trailInfo69'),!trail?(owner?'Se comparten tus marcas del Atlas una a una, empezando por la primera.':'El anfitrión puede proponer una ruta con sus marcas del Atlas.'):
+    trail.done?'¡Ruta completada! · '+trail.total+' paradas':stage+' · '+api.distance(trail)+(trail.count<2?' · Esperando compañía':''))
+  }
+  function trailPanel(parent){
+   const box=node(parent,'div','','trail69')
+   node(box,'b','Ruta cooperativa')
+   node(box,'small').id='trailInfo69'
+   node(box,'small','Avanzáis cuando todos los inscritos estáis a 4 casillas o menos. Mínimo dos.')
+   button(box,'',trailClick).id='trailAction69'
+  }
+  function track(p,point){
+   tracking={id:p.id,key:identity(p),point}
+   api.back()
+   refreshGuidance()
+  }
+  direction.onclick=()=>{tracking=null;direction.hidden=true}
+  function refreshGuidance(){
+   const p=roster.find(p=>p.id===tracking?.id&&identity(p)===tracking.key)
+   if(!p)tracking=null
+   direction.hidden=!p
+   if(p){
+    const point=tracking.point||p
+    text(direction,(tracking.point?'Destino de ':'J'+p.id+' · ')+p.name+' · '+api.distance(point)+'  ×')
+    direction.title='Dejar de seguir'
+   }
+   const now=performance.now()
+   for(const p of roster){
+    const s=activeSignal(p)
+    if(!s||received.get(p.id)===s.n)continue
+    received.set(p.id,s.n)
+    if(muted||game||!api.available())continue
+    signalToast.textContent=p.name+' · '+signals[s.kind]+'  →'
+    signalToast.hidden=false
+    signalToast.dataset.until=String(now+5800)
+    signalToast.onclick=()=>{signalToast.hidden=true;track(p,s)}
+   }
+   if(now>=Number(signalToast.dataset.until)||!api.available())signalToast.hidden=true
+  }
+  function sendSignal(kind){
+   const now=performance.now()
+   if(now<signalNext)return
+   const at=kind==='goal'?advSave.pins[0]:advSave.position
+   if(!at)return
+   signal={kind,n:crypto.getRandomValues(new Uint32Array(1))[0]+1,x:Math.round(at.x),y:Math.round(at.y)}
+   signalUntil=now+30000;signalNext=now+2500
+   api.flush();live()
+  }
+  function live(){
+   if(!me)return
+   refreshGuidance();showTrail()
+   if($('room46').hidden)return
+   if(game){
+    const seconds=Math.max(0,Math.ceil((lastDeadline-performance.now())/1000))
+    const clock=$('clock69')
+    if(clock){
+     clock.classList.toggle('urgent69',seconds<=15)
+     text(clock,Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'))
+    }
+    const pick=game.phase==='battle'?game.ordered.map(k=>+k.slice(1)):game.phase==='review'?game.confirmed:game.picked
+    for(const el of root.querySelectorAll('[data-seat]'))el.classList.toggle('done69',pick.includes(+el.dataset.seat))
+    return
+   }
+   for(const p of roster){
+    const status=$('peer69-'+p.id)
+    if(!status)continue
+    const s=activeSignal(p)
+    const label=p.quiet?'Invitaciones en pausa':states[p.state]||states.field
+    text(status,(s&&!muted?signals[s.kind]:label)+' · '+api.distance(p))
+    const mark=$('point69-'+p.id)
+    if(mark)mark.hidden=muted||!s
+   }
+   const sent=$('sent69')
+   if(sent)text(sent,ping()?signals[signal.kind]+' · '+Math.ceil((signalUntil-performance.now())/1000)+' s':'Las señales duran 30 segundos.')
+   for(const b of root.querySelectorAll('[data-signal]'))b.disabled=busy||performance.now()<signalNext||b.dataset.signal==='goal'&&!advSave.pins?.length
+   const info=$('groupProgress69')
+   if(info)info.value=AlbaJournal.book().together
+  }
   function lobby(){
+   const tabs=node(root,'div','','tabs69')
+   for(const [id,title] of [['play','Actividades'],['map','Expedición'],['prefs','Ajustes']]){
+    const b=button(tabs,title,()=>{tab=id;paint()})
+    b.setAttribute('aria-pressed',String(tab===id))
+   }
+   if(tab==='prefs'){
+    const change=(title,setting,fn)=>{
+     const b=button(root,title+' · '+(setting?'Sí':'No'),()=>{fn();paint();api.flush()})
+     b.setAttribute('aria-pressed',String(setting))
+    }
+    change('Pausar invitaciones',quiet,()=>quiet=!quiet)
+    change('Silenciar señales',muted,()=>{muted=!muted;signalToast.hidden=true})
+    node(root,'small','Estos ajustes se aplican a tu sesión. El resto del grupo seguirá viendo tu posición y tu personaje.')
+    return
+   }
    if(!peers.length){
     const box=node(root,'div','','waiting63')
     badge(box,me)
-    node(box,'b','Esperando a tus amigos')
-    node(box,'small','Comparte el código de arriba para que entren en tu sala.')
+    node(box,'b','Esperando al grupo')
+    node(box,'small','Comparte el código con personas de confianza. Quedan cinco plazas.')
     return
    }
-   const options=peers.map(([id,n])=>[id,n==='J'+id?n:n+' · J'+id])
-   node(root,'small','2 vs. 1 · Interactuad con el mismo salvaje en menos de 3 segundos.')
-   const activities=node(root,'div','','activities63')
-   const rows=node(root,'div','','pick63')
-   let mode='trade',chosen=peers.some(([i])=>i===preferred)?preferred:peers[0][0]
-   const start=button(root,'Enviar invitación',()=>{
-    const ids=mode==='pair'?[...rows.querySelectorAll('select')].map(e=>+e.value):[chosen]
-    if(new Set(ids).size!==ids.length)throw Error('Elige jugadores distintos.')
-    send('invite',{mode,peers:ids,wild:mode.startsWith('wild')?api.wild(+mode.at(-1)).map(fightPick):[]})
-   },'action45')
-   const titles={trade:'Intercambiar o regalar',duel:'Duelo 1 vs. 1',pair:'Equipos 2 vs. 2',wild2:'2 vs. 2 salvajes'}
-   for(const [id,title] of Object.entries(titles)){
-    const b=button(activities,title,()=>{mode=id;setup()})
+   const body=node(root,'div','','lobby69')
+   const left=node(body,'div','','column69'),right=node(body,'div','','column69')
+   const title=node(left,'b','Jugadores')
+   const rows=node(left,'div','','squad69')
+   if(tab==='map'){
+    for(const p of roster){
+     const row=node(rows,'div','','peer69')
+     const who=button(row,'',()=>api.locate(p.id))
+     playerCard(who,p)
+     const actions=node(row,'div','','buttons69')
+     button(actions,'Seguir',()=>track(p))
+     const mark=button(actions,'Ir a señal',()=>{
+      const s=activeSignal(roster.find(q=>q.id===p.id)||{})
+      if(s)track(p,s)
+     })
+     mark.id='point69-'+p.id
+    }
+    node(left,'small','Toca un nombre para centrar el Atlas. Seguir muestra el rumbo y la distancia.')
+    trailPanel(left)
+    node(right,'b','Señales rápidas')
+    const signalsBox=node(right,'div','','signals69')
+    for(const [key,label] of Object.entries(signals)){
+     const b=button(signalsBox,label,()=>sendSignal(key))
+     b.dataset.signal=key
+    }
+    node(right,'small').id='sent69'
+    if(!advSave.pins?.length)node(right,'small','Marca un punto en el Atlas para compartirlo como destino.')
+    node(right,'b','Expedición en compañía')
+    const bar=node(right,'progress')
+    bar.id='groupProgress69';bar.max=100;bar.setAttribute('aria-label','Distancia recorrida en compañía')
+    node(right,'small',Math.floor(AlbaJournal.book().together)+'/100 casillas · Caminad juntos fuera del pueblo a menos de ocho casillas.')
+    live();return
+   }
+   function playerCard(b,p){
+    badge(b,p.id)
+    const info=node(b,'span')
+    node(info,'b',p.name+(contacts.has(identities.get(p.id))?' ★':'')+' · J'+p.id)
+    node(info,'small').id='peer69-'+p.id
+    node(info,'small',(p.id===hostId?'Anfitrión · ':'')+'Nv. '+(Number.isInteger(p.level)?p.level:'?'))
+   }
+   const modeBox=node(right,'div','','activities63')
+   const titles={duel:'Duelo 1 vs. 1',pair:'Equipos 2 vs. 2',wild1:'2 vs. 1 salvaje',wild2:'2 vs. 2 salvajes',trade:'Intercambiar o regalar'}
+   for(const [id,label] of Object.entries(titles)){
+    const b=button(modeBox,label,()=>{mode=id;rematch=null;setup()})
     b.dataset.mode=id
    }
+   const normalize=button(right,'',()=>{balanced=!balanced;setup()},'level69')
+   const help=node(right,'small','','help69')
+   const start=button(right,'Enviar invitación',()=>{
+    const ids=mode==='pair'?selection:[preferred]
+    if(!ids.every(id=>available().some(p=>p.id===id)))throw Error('Revisa los jugadores disponibles.')
+    send('invite',{mode,peers:ids,balanced,wild:mode.startsWith('wild')?api.wild(+mode.at(-1)).map(fightPick):[]})
+   },'action45')
+   function available(){return roster.filter(p=>!p.quiet&&!['busy','battle'].includes(p.state))}
    function setup(){
-    rows.replaceChildren()
-    for(const b of activities.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
-    start.disabled=mode==='pair'&&peers.length<3
-    start.textContent=start.disabled?'Se necesitan 4 jugadores':'Enviar invitación'
-    if(mode==='pair'){
-     for(const [i,label] of ['Aliado','Rival 1','Rival 2'].entries())select(rows,label,options).selectedIndex=i
-    }else{
-     node(rows,'small',mode==='trade'?'Elige a un amigo':mode==='duel'?'Elige a tu rival':'Elige a tu aliado')
-     const roster=node(rows,'div','','roster63')
-     for(const [id,n] of peers){
-      const b=button(roster,'',()=>{preferred=chosen=id;setup()})
-      b.setAttribute('aria-pressed',String(id===chosen));badge(b,id)
-      node(b,'span',n);node(b,'small',(contacts.has(identities.get(id))?'★ ':'')+'J'+id)
-     }
+    const free=available(),team=mode==='pair',pvp=team||mode==='duel'
+    if(rematch&&!rematch.every(([id,key])=>roster.some(p=>p.id===id&&identity(p)===key)))rematch=null
+    if(rematch){
+     const ids=rematch.map(([id])=>id)
+     if(team)selection=ids
+     else preferred=ids[0]
     }
+    if(!rematch&&!free.some(p=>p.id===preferred))preferred=free[0]?.id||0
+    if(!rematch)selection=selection.filter(id=>free.some(p=>p.id===id))
+    for(const p of free)if(selection.length<3&&!selection.includes(p.id))selection.push(p.id)
+    for(const b of modeBox.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
+    normalize.hidden=!pvp
+    normalize.setAttribute('aria-pressed',String(balanced))
+    normalize.textContent=balanced?'✓ Nivel 50 para todos':'Usar nivel 50 para todos'
+    rows.replaceChildren()
+    title.textContent=team?'Forma los equipos':mode==='trade'?'Elige con quién intercambiar':pvp?'Elige rival':'Elige aliado'
+    if(team){
+     for(const [i,label] of ['Tu aliado','Rival 1','Rival 2'].entries()){
+      const field=select(rows,label,(rematch?roster:free).map(p=>[p.id,p.name+' · J'+p.id+(!free.includes(p)?' · Ocupado':'')]))
+      for(const option of field.options)option.disabled=!free.some(p=>p.id===+option.value)
+      field.value=String(selection[i]||'')
+      field.onchange=()=>{
+       rematch=null
+      const other=selection.indexOf(+field.value)
+       if(other>=0)selection[other]=selection[i]
+       selection[i]=+field.value;setup()
+      }
+     }
+    }else for(const p of roster){
+     const b=button(rows,'',()=>{rematch=null;preferred=p.id;setup()})
+     b.setAttribute('aria-pressed',String(preferred===p.id))
+     b.disabled=!free.includes(p);playerCard(b,p)
+    }
+    const waiting=rematch&&rematch.some(([id])=>!free.some(p=>p.id===id))
+    start.disabled=!!waiting||free.length<(team?3:1)
+    start.textContent=waiting?'Esperando a los participantes…':start.disabled?(team?'Se necesitan 4 jugadores':'Sin jugadores disponibles'):'Enviar invitación'
+    help.textContent=pvp?(balanced?'El combate ajusta el nivel de ambos equipos, incluidas las reservas.':'Combate amistoso con los niveles actuales. Tu equipo no pierde PS ni objetos.'):mode==='trade'?'Revisad las dos ofertas antes de confirmar.':'Combatid juntos sin gastar objetos. Los encuentros de sala son de práctica.'
+    live()
    }
    setup()
   }
@@ -308,7 +547,8 @@ const Friends=(()=>{
     })
     sprite(b,m)
     node(b,'span',(m.shiny?'✦ ':'')+(m.nickname||D[m.id-1][0]))
-    node(b,'small','Nv. '+m.lv+(m.held?' · ◆':''))
+    node(b,'small',m.protected?'Protegido':'Nv. '+m.lv+(m.held?' · ◆':''))
+    if(m.protected){b.disabled=true;b.title='Retira la protección desde el equipo para ofrecerlo.'}
     b.setAttribute('aria-pressed','false')
    }
    const info=node(root,'small','','info63')
@@ -352,6 +592,7 @@ const Friends=(()=>{
    }
    function submit(receive){
     const m=receive?null:chosen
+    if(m?.protected)throw Error('Este Pokémon está protegido.')
     const record=m?Object.fromEntries('id lv xp hp st pp shiny nickname moves learnedMoves ball mt held'.split(' ').map(k=>[k,m[k]])):null
     if(record)record.nickname=cleanNickname(record.nickname)
     const pick={mon:record,item:receive?'':item,count:receive?0:+count.value,cash:receive?0:+cash.value}
@@ -363,6 +604,7 @@ const Friends=(()=>{
   }
   function review(){
    const other=game.ids.find(i=>i!==me),inc=game.offers[other]
+   if(!out||!inc)return node(root,'p','Faltan datos de la oferta. Cancela para volver a la sala.')
    const pair=node(root,'div','','offers63')
    offerCard(pair,'Entregas',out)
    offerCard(pair,'Recibes',inc,true)
@@ -438,6 +680,7 @@ const Friends=(()=>{
     const meters=node(row,'div','','meters63')
     for(const f of team){
      const card=node(meters,'div','','meter63')
+     card.dataset.fighter=f.key
      node(card,'b',(f.shiny?'✦ ':'')+D[f.id-1][0]+' · Nv. '+f.lv)
      const bar=node(card,'progress');bar.max=f.max;bar.value=f.hp
      bar.style.accentColor=f.hp>f.max*.5?'#26ac77':f.hp>f.max*.2?'#ebae3e':'#ed6856'
@@ -474,13 +717,22 @@ const Friends=(()=>{
    const targets=game.team.filter(f=>f.side!==mine.side&&f.hp)
    const target=select(root,'Objetivo',targets.map(f=>[f.key,(f.seat?trainer(f.seat):f.key)+' · '+name(f)]))
    target.parentElement.hidden=targets.length<=1
+   if(targets.length>1){
+    const highlight=()=>{
+     for(const meter of scene.querySelectorAll('[data-fighter]'))meter.classList.toggle('target69',meter.dataset.fighter===target.value)
+    }
+    target.onchange=highlight;highlight()
+   }
    const row=node(root,'div','','moves63')
    const attack=move=>send('move',{target:target.value,turn:game.turn,move})
    for(const [n,pp] of Object.entries(mine.moves)){
     const b=button(row,n+' · '+pp+' PP',()=>attack(n))
     b.disabled=!mine.usable.includes(n)
     const v=STORY_MOVE_DEX.get(n)
-    if(v){b.title=moveDescription(v);b.style.borderLeft='5px solid '+TC[v.t]}
+    if(v){
+     b.title=moveDescription(v);b.style.borderLeft='5px solid '+TC[v.t]
+     node(b,'small',[TYPE_LABELS[v.t]||TN[v.t],v.p?'Pot. '+v.p:'Estado',v.a?v.a+'%':''].filter(Boolean).join(' · '))
+    }
    }
    if(!mine.usable.length)button(row,'Forcejeo',()=>attack('*'))
   }
@@ -494,9 +746,24 @@ const Friends=(()=>{
    $('room46').classList.toggle('trading63',game?.mode==='trade')
    $('closeRoom46').hidden=locked()
    $('rally46').parentElement.hidden=!!game||busy
+   $('room46').classList.toggle('activity69',!!game)
+   $('room46').classList.toggle('squad69',!!me&&!game)
+   address.hidden=!!game||busy||!window.POKE_FIREBASE?.databaseURL
    if(!me)return
    if(!game)lobby()
    else{
+    if(game.phase!=='end'){
+     const strip=node(root,'div','','ready69')
+     const label=game.phase==='battle'?'Órdenes':game.phase==='review'?'Confirmaciones':'Preparación'
+     strip.setAttribute('aria-label',label)
+     for(const id of game.ids){
+      const seat=node(strip,'span',id===me?'Tú':trainer(id))
+      seat.dataset.seat=id
+     }
+     if(game.balanced)node(strip,'b','Nv. 50')
+     const clock=node(strip,'time')
+     clock.id='clock69';clock.title='Tiempo restante'
+    }
     const split=game.mode==='pair'?2:1
     const teams=game.ids.map((i,j)=>(j===0?'':j===split&&['duel','pair'].includes(game.mode)?' vs. ':' + ')+'J'+i).join('')
     if(game.mode==='trade'){
@@ -512,13 +779,31 @@ const Friends=(()=>{
     if(game.team)battle()
     if(game.phase==='end'){
      node(root,'b',game.result,'result52')
-     button(root,'Volver a la sala',()=>send('dismiss'),'action45')
-    }else button(root,game.phase==='battle'?'Abandonar combate':'Cancelar actividad',()=>send('cancel'),'cancel52')
+     const actions=node(root,'div','','buttons69')
+     button(actions,'Volver a la sala',()=>send('dismiss'),'action45')
+     if(game.team&&['duel','pair'].includes(game.mode))button(actions,'Preparar revancha',()=>{
+      mode=game.mode;balanced=!!game.balanced;tab='play'
+      const index=game.ids.indexOf(me)
+      if(mode==='duel')preferred=game.ids[1-index]
+      else selection=[game.ids[index^1],...game.ids.slice(index<2?2:0,index<2?4:2)]
+      rematch=(mode==='duel'?[preferred]:selection).map(id=>[id,identity(roster.find(p=>p.id===id)||{})])
+      send('dismiss')
+     })
+    }else if(game.phase==='battle'){
+     let until=0
+     const abandon=button(root,'Abandonar combate',()=>{
+      if(performance.now()<until)return send('cancel')
+      until=performance.now()+4000
+      abandon.textContent='Confirmar abandono'
+      setTimeout(()=>{if(performance.now()>=until)abandon.textContent='Abandonar combate'},4050)
+     },'cancel52')
+    }else button(root,'Cancelar actividad',()=>send('cancel'),'cancel52')
+    live()
    }
    node(root,'small',notice).id='note52'
   }
   const state=()=>game?.phase==='battle'?'battle':game?'busy':!api.available()?'menu':'field'
-  return {paint,clear,locked,update,refresh,state,ping:()=>null,quiet:()=>false}
+  return {paint,clear,locked,update,refresh,state,ping,routePoint:()=>joined&&!trail?.done?trail:null,routeData:()=>({joined,trail:hostId===me?trail:null}),marker:p=>muted?null:activeSignal(p),quiet:()=>quiet}
  }
  return {create,recover}
 })()

@@ -1450,6 +1450,30 @@ const valley=(()=>{
    g.strokeStyle='white';g.lineWidth=.24;g.stroke()
    g.fillStyle=arrowColors[id-1];g.fill();g.restore()
   }
+  // El anillo se queda en la casilla señalada aunque el jugador siga andando.
+  for(const q of visitors){
+   const marker=friends.marker(q)
+   if(!marker)continue
+   const x=px(marker),y=py(marker)
+   if(!large&&dist(x-69,y-69)>56)continue
+   g.save()
+   g.beginPath();g.arc(x,y,size*1.45,0,2*Math.PI)
+   g.strokeStyle='#0c293a';g.lineWidth=large?7:5;g.stroke()
+   g.strokeStyle=arrowColors[q.id-1];g.lineWidth=large?4:2;g.stroke()
+   g.restore()
+  }
+  const checkpoint=friends.routePoint()
+  if(checkpoint){
+   let x=px(checkpoint),y=py(checkpoint)
+   if(!large){
+    const scale=Math.min(1,51/Math.max(1,dist(x-69,y-69)))
+    x=69+(x-69)*scale;y=69+(y-69)*scale
+   }
+   g.save();g.translate(x,y);g.rotate(Math.PI/4)
+   const r=large?14:7
+   g.fillStyle='#ffdf74';g.strokeStyle='#392c30';g.lineWidth=3
+   g.fillRect(-r,-r,r*2,r*2);g.strokeRect(-r,-r,r*2,r*2);g.restore()
+  }
   const used=[[px(player),py(player)]],edge=[]
   for(const q of visitors){
    const x=px(q),y=py(q)
@@ -2285,6 +2309,22 @@ const valley=(()=>{
   send(cmd){if(claimPending)throw Error('Espera a que termine la acción.');queued=cmd;if(!pending){clearTimeout(timer);sync()}},
   available:()=>!modal&&!editing&&!claimPending&&panel.classList.contains('on'),
   biome:()=>region().id,
+  back:close,
+  distance(p){
+   const dx=p.x-player.x,dy=p.y-player.y,d=round(dist(dx,dy))
+   if(d<=2)return 'Aquí'
+   const angle=Math.atan2(dx,-dy)-(CFG.firstPerson?yaw:0)
+   return ['↑','↗','→','↘','↓','↙','←','↖'][(round(angle*4/Math.PI)+8)%8]+' '+d
+  },
+  locate(id){
+   const p=visitors.find(v=>v.id===id)
+   if(!p)return message('Ese jugador ha salido.')
+   openAtlas(true)
+   mapTo(spans.length-2,p.x,p.y)
+  },
+  flush(){
+   if(!pending&&membership){clearTimeout(timer);sync()}
+  },
   openRoom:()=>$('multi46').click(),
   message,
   wild(n){
@@ -2303,9 +2343,11 @@ const valley=(()=>{
  function report(){
   $('enter46').hidden=!!membership;$('joined46').hidden=!membership
   $('multi46').dataset.live=String(!!membership)
-  $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
-  $('code46').textContent=membership?'Sala '+membership.code+(membership.host?' · Anfitrión':''):''
-  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad la misma versión del juego':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
+  const show=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value}
+  show('online46',membership?'En sala · '+(visitors.length+1)+'/6':'')
+  show('code46',membership?'Sala '+membership.code:'')
+  show('link69',membership?(cloud()?'Firebase · En línea':'Local · '+latency+' ms'):'Hasta 6 jugadores')
+  if(membership)show('message46',shared&&!shared.ready?'Sincronizando el mapa · Usad la misma versión del juego':'J'+membership.id+(membership.host?' · Anfitrión':'')+' · '+(visitors.length+1)+'/6 en línea')
  }
  function leave(){
   const old=membership
@@ -2340,12 +2382,17 @@ const valley=(()=>{
  }
  function locationPacket(){
   return {x:round(player.x*100)/100,y:round(player.y*100)/100,dir:player.dir,heading:round(heading(player)*1000)/1000,
-   level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),
+   level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),...friends.routeData(),
    bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
  }
  let nextPacket=0
  async function request(action,session){
   if(!/^https?:$/.test(location.protocol))throw Error('Para jugar en grupo, abre el juego desde una página web.')
+  if(action==='leave'){
+   const data={action,code:session.code,token:session.token,position:{x:0,y:0}}
+   if(cloud())return FirebaseParty.request(data)
+   return fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:true})
+  }
   const look={}
   for(const o of OPTIONS)look[o.k]=advSave.avatar[o.k]
   const avatar=advSave.avatar
@@ -2365,7 +2412,7 @@ const valley=(()=>{
    if(sprite===sentSprite)delete data.sprite
   }
   let response
-  try{response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})}
+  try{response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(5500)})}
   catch{throw Object.assign(Error('Sin conexión con el servidor.'),{temporary:true})}
   if(response.status>=500)throw Object.assign(Error('Servidor temporalmente ocupado.'),{temporary:true})
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Este alojamiento necesita el servidor de Pokevolve para jugar en grupo.')
@@ -2455,7 +2502,7 @@ const valley=(()=>{
    }
    if(result.game?.fieldKey&&result.game.phase==='end')encounterKey=''
    friends.update({...result,peers:visitors},!!cmd)
-   const moving=frame||visitors.some(v=>v.samples.length>1&&v.samples.at(-1).x!==v.samples.at(-2).x)
+   const moving=frame||visitors.some(v=>v.samples.length>1&&(v.samples.at(-1).x!==v.samples.at(-2).x||v.samples.at(-1).y!==v.samples.at(-2).y))
    timer=setTimeout(()=>sync(),queued?0:document.hidden?4500:cloud()?220:moving?110:result.game?190:340)
   }catch(error){
    if(stamp!==epoch)return
@@ -2464,6 +2511,7 @@ const valley=(()=>{
    leave()
    if(advSave.pending52)Friends.recover(()=>report())
    if(reconnect){
+    connecting(true)
     $('message46').textContent='Se interrumpió la conexión. Volviendo a la sala…'
     const next=epoch
     timer=setTimeout(()=>{if(epoch===next&&!membership&&!pending)sync('join')},1400)
@@ -2478,8 +2526,27 @@ const valley=(()=>{
   $('priceRally49').textContent=quote().label
   popup('room46');$('message46').textContent='Exploración compartida';report();friends.refresh();friends.paint()
  }
+ let copiedTimer
+ $('copy69').onclick=async()=>{
+  if(!membership)return
+  const b=$('copy69')
+  try{
+   await navigator.clipboard.writeText(membership.code)
+   b.textContent='¡Copiado!'
+  }catch{
+   const range=document.createRange()
+   range.selectNodeContents($('code46'))
+   range.setStart($('code46').firstChild,5)
+   const selection=getSelection()
+   selection.removeAllRanges();selection.addRange(range)
+   b.textContent='Copia la selección'
+  }
+  clearTimeout(copiedTimer)
+  copiedTimer=setTimeout(()=>b.textContent='Copiar código',2100)
+ }
  $('closeRoom46').onclick=close
  $('host46').onclick=()=>sync('create')
+ $('roomCode46').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[\s-]/g,'')}
  $('join46').onclick=()=>sync('join')
  $('roomCode46').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sync('join')}}
  $('quit46').onclick=()=>{leave();$('message46').textContent='Has dejado la sala.'}

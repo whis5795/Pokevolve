@@ -71,7 +71,7 @@ function firebaseArena(users, deals, positions={}){
   const g=games.get(id)
   if(c.op==='invite'){
    const ids=[id,...c.peers],mode=c.mode
-   check(mode!=='wild1'&&Object.hasOwn(modes,mode)&&ids.length===modes[mode]&&new Set(ids).size===ids.length)
+   check(Object.hasOwn(modes,mode)&&ids.length===modes[mode]&&new Set(ids).size===ids.length)
    check(ids.every(i=>Number.isInteger(i)&&users[i]&&!games.has(i)),'Alguien ya está ocupado o salió.')
    check(!c.peers.some(i=>positions[i]?.quiet===true),'Un jugador ha pausado las invitaciones.')
    const wild=mode.startsWith('wild')?c.wild.map(m=>fighter(m,0,1)):[]

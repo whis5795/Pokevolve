@@ -83,7 +83,7 @@ def sync_room(data):
         sprite = data.get('sprite', previous[1]['sprite'] if previous else '')
         if not isinstance(sprite, str) or len(sprite) > 27308:
             sprite = ''
-        if not previous or previous[1]['sprite'] != sprite:
+        if not previous or (not repeated and previous[1]['sprite'] != sprite):
             meta['revision'] = secrets.token_hex(6)
         level = pos.get('level')
         ping = pos.get('ping')
@@ -93,6 +93,19 @@ def sync_room(data):
             ping = None
         else:
             ping = {k:ping[k] for k in ('x','y','kind','n')}
+        joined = pos.get('joined')
+        if type(joined) is not int or not 0 < joined <= 2**32:
+            joined = 0
+        trail = pos.get('trail')
+        fields = ('n', 'step', 'total', 'x', 'y', 'count', 'here')
+        if (next(iter(group), token) == token and joined and isinstance(trail, dict)
+                and all(type(trail.get(k)) is int for k in fields) and trail['n'] == joined
+                and max(abs(trail['x']), abs(trail['y'])) <= 20480
+                and 1 <= trail['step'] <= trail['total'] <= 8
+                and 0 <= trail['here'] <= trail['count'] <= 6 and trail['count'] > 0):
+            trail = dict({k: trail[k] for k in fields}, done=trail.get('done') is True)
+        else:
+            trail = None
         direction = pos.get('dir')
         heading = pos.get('heading')
         if type(heading) not in (int, float) or not -3.142 <= heading <= 3.142:
@@ -100,7 +113,7 @@ def sync_room(data):
         public = dict(id=seat, session=meta['session'], revision=meta['revision'],
             away=pos.get('away') is True, bike=pos.get('bike') is True, ping=ping,
             state=pos.get('state') if pos.get('state') in ('field','menu','busy','battle') else 'field',
-            quiet=pos.get('quiet') is True,
+            quiet=pos.get('quiet') is True, joined=joined, trail=trail,
             level=level if type(level) is int and 0 < level <= 999999 else 1,
             name=name[:12] if isinstance(name,str) else '',
             sprite=sprite,x=pos['x'],y=pos['y'],
