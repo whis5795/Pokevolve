@@ -1428,6 +1428,8 @@ const valley=(()=>{
    rg.fillStyle='#123340';rg.fillRect(round(u)-r-1,round(v)-r-1,r*2+2,r*2+2)
    rg.fillStyle=color;rg.fillRect(round(u)-r,round(v)-r,r*2,r*2)
   }
+  const camp=AlbaJournal.book().camp
+  if(camp)dot(camp,'#ff9a40',3)
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
   for(const site of visibleSites)if(site.kind!=='chest')dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',chest:'#db9bff'})[site.kind],3)
   drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
@@ -1514,6 +1516,37 @@ const valley=(()=>{
   }
  }
  const overheadGround=terrainCache(),perspectiveGround=terrainCache()
+ function atCamp(){
+  const camp=AlbaJournal.book().camp
+  return camp&&gap(camp)<=2.5
+ }
+ function currentArea(){return player&&!inTown(player.x,player.y)?region().id:null}
+ function campInfo(){
+  const x=round(player.x),y=round(player.y),camp=AlbaJournal.book().camp
+  const tile=naturalTile(x,y)
+  const site=inside(x,y)||landmark(x,y)||tile.solid||tile.water?null:{x,y,k:'camp'}
+  return {site,distance:camp?gap(camp):Infinity,unsafe:pursuit,day:floor(advSave.worldMs/AlbaCycle.day)}
+ }
+ function locateCamp(){
+  const camp=AlbaJournal.book().camp
+  if(!camp)return
+  openAtlas()
+  mapTo(spans.length-1,camp.x,camp.y)
+ }
+ function drawCamp(g,x,y){
+  g.save();g.translate(x,y)
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
+  rect(-13,-2,26,5,'#193f4266')
+  for(let i=0;i<14;i++){
+   const w=round(i*.61)
+   rect(-4-w,i-14,13+w*2,2,'#553727')
+   rect(-3-w,i-14,10+w*2,1,'#d4723f')
+   rect(-3-w,i-14,1+w*2,1,'#ffdb84')
+   if(i>4)rect(-3-floor((i-4)/2),i-14,1+2*floor((i-4)/2),1,'#263645')
+  }
+  rect(8,-7,2,3,'#fff3ae');rect(-4,-18,1,5,'#4f3626');rect(-3,-18,5,3,'#e95148')
+  g.restore()
+ }
  function scene(g,cx,cy,scale,time,model=false){
   const w=g.canvas.width,h=g.canvas.height,offsetX=round(w/2-cx*T*scale),offsetY=round(h/2-cy*T*scale)
   const range=(z,len)=>[Math.max(-HALF/B,floor((z-len/2/scale/T-4)/B)),Math.min(HALF/B-1,floor((z+len/2/scale/T+6)/B))]
@@ -1560,12 +1593,15 @@ const valley=(()=>{
    const p=destination.at(-1)
    g.strokeStyle='#fffdd7';g.lineWidth=2;g.strokeRect(p.x*T-6,p.y*T-6,12,12)
   }
+  const camp=AlbaJournal.book().camp
+  if(camp&&abs(camp.x-cx)<w/2/scale/T+2&&abs(camp.y-cy)<h/2/scale/T+2)all.push(camp)
   if(!model)all.push(...localNests,...localWild,...partyActors())
   if(!model)all.push({x:player.x,y:player.y,k:'player'})
   all.sort((a,b)=>a.y-b.y||a.x-b.x)
   for(const o of all){
    const x=o.k==='peer'?o.x*T:round(o.x*T),y=o.k==='peer'?o.y*T:round(o.y*T)
-   if(o.k==='nest')nestArt(g,x,y,o.empty)
+   if(o.k==='camp')drawCamp(g,x,y)
+   else if(o.k==='nest')nestArt(g,x,y,o.empty)
    else if(o.k==='wild'){
     drawResident(g,o,x,y,tick)
    }else if(o.k==='player'){
@@ -1739,6 +1775,8 @@ const valley=(()=>{
   const fog=g.createLinearGradient(0,horizon,0,horizon+eye*f/4)
   fog.addColorStop(0,'#c5ded5');fog.addColorStop(.14,'#c5ded5');fog.addColorStop(1,'#c5ded500')
   g.fillStyle=fog;g.fillRect(0,horizon,w,h-horizon)
+  const camp=AlbaJournal.book().camp
+  if(camp)project(camp)
   for(const o of localNests)project(o)
   for(const o of localWild)project(o)
   for(const o of partyActors())project(o)
@@ -1752,7 +1790,8 @@ const valley=(()=>{
    g.save()
    g.globalAlpha=clamp((far-z)/(rear?5:15),0,1)
    g.translate(round(x),round(y));g.scale(scale,scale)
-   if(o.k==='nest')nestArt(g,0,0,o.empty)
+   if(o.k==='camp')drawCamp(g,0,0)
+   else if(o.k==='nest')nestArt(g,0,0,o.empty)
    else if(o.k==='wild')drawResident(g,o,0,0,tick)
    else if(o.k==='peer')explorer(g,0,0,o,o.avatar,o.walking?1+floor(time/120)%4:0)
    else if(trees.has(o.k))g.drawImage(tallTree(o),-24,-104)
@@ -1776,7 +1815,44 @@ const valley=(()=>{
   // Leave more space to the north for the roofs and keep the gates in view on arrival.
   return player.y-1.4*Math.max(0,1-dist(player.x,player.y-1.4)/16)
  }
- function draw(t){if(CFG.firstPerson)return perspective(t);scene(ctx,player.x,cameraY(),ratio*view.width/viewportW,t)}
+ // La misma hora de sala y el mismo bioma dan el mismo clima.
+ function forecast(t){
+  const slot=AlbaCycle.period()
+  if(t.id==='cavern')return 'Bruma'
+  const i=trips.indexOf(t)
+  if((slot+i)%3===0)return 'Despejado'
+  if(t.id==='peak')return 'Nieve'
+  if(t.id==='dunes')return 'Arena'
+  return (slot+i)%3===1?'Lluvia':'Bruma'
+ }
+ function weather(t){
+  const sky=$('weather68').textContent
+  if(!sky||sky==='Despejado')return
+  const w=view.width,h=view.height,unit=Math.max(1,round(Math.min(w,h)/320))
+  ctx.save();ctx.resetTransform()
+  ctx.fillStyle=({Lluvia:'#24487622',Nieve:'#deefff22',Arena:'#feb64a26',Bruma:'#d4e6ed2a'})[sky]
+  ctx.fillRect(0,0,w,h)
+  if(!reducedFX()){
+   const rain=sky==='Lluvia',sand=sky==='Arena',fog=sky==='Bruma'
+   ctx.fillStyle=rain?'#c1e4ff99':sand?'#ffda8ab0':fog?'#effaff16':'#ffffffcc'
+   for(let i=0;i<(fog?14:90);i++){
+    const speed=.6+hash(i,4)*.7,dt=t*.001*speed
+    const x=(hash(i,1)*w+dt*unit*(sand?150:fog?12:rain?42:10))%(w+(fog?100*unit:0))
+    const y=(hash(i,2)*h+dt*unit*(rain?210:fog?0:sand?9:31)+5*unit*(1+sin(i+dt*3)))%h
+    if(fog)ctx.fillRect(round(x)-100*unit,round(y),100*unit,7*unit)
+    else if(rain){
+     ctx.fillRect(round(x),round(y),unit,4*unit)
+     ctx.fillRect(round(x)+unit,round(y)+4*unit,unit,4*unit)
+    }else ctx.fillRect(round(x),round(y),(sand?5:2)*unit,(sand?1:2)*unit)
+   }
+  }
+  ctx.restore()
+ }
+ function draw(t){
+  if(CFG.firstPerson)perspective(t)
+  else scene(ctx,player.x,cameraY(),ratio*view.width/viewportW,t)
+  weather(t)
+ }
  function valid(x,y){return x>=-HALF&&y>=-HALF&&x<HALF&&y<HALF&&!field(x,y).solid}
  function legal(x,y){
   const a=round(x),b=round(y)
@@ -1880,10 +1956,12 @@ const valley=(()=>{
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
   const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
+  const sky=forecast(t)
+  set('weather68',town?'':sky)
   if(!town){
-   const first=!AlbaJournal.book().areas[t.id]
-   AlbaJournal.visit(t.id)
-   if(first){AlbaJournal.guide();dirty=true}
+   const skies=AlbaJournal.book().skies
+   if(!skies.includes(sky)){skies.push(sky);dirty=true}
+   if(AlbaJournal.visit(t.id))dirty=true
   }
   const place=zoneName(round(player.x),round(player.y))||t.name
   arrival(place,town?'#ffdeb3':colors[trips.indexOf(t)][2])
@@ -1895,7 +1973,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?'Abrir el Atlas':focus.name:nearNest?'Robar huevos · ¡Rápido!':treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.joinable?'Unirse 2 vs. 1 · ':near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?'Abrir el Atlas':focus.name:nearNest?'Robar huevos · ¡Rápido!':treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.joinable?'Unirse 2 vs. 1 · ':near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:atCamp()&&!fishingSpot()?'Campamento':''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -1946,7 +2024,13 @@ const valley=(()=>{
    }
    const traveled=dist(player.x-oldX,player.y-oldY)
    if(traveled){
-    if(!inTown(player.x,player.y))AlbaJournal.visit(region().id,traveled)
+    if(!inTown(player.x,player.y)){
+     AlbaJournal.visit(region().id,traveled)
+     if(visitors.some(peer=>!peer.away&&gap(peer)<8)){
+      const data=AlbaJournal.book()
+      data.together=Math.min(100,data.together+traveled)
+     }
+    }
     advSave.stepsToLoot-=traveled
     if(advSave.stepsToLoot<=1e-7)trailLoot(region())
    }
@@ -2088,6 +2172,12 @@ const valley=(()=>{
   arrive(cost)
  }
 
+ function showJournal(camp=false){
+  if(claimPending||encounterBusy||editing||modal)return
+  reset()
+  AlbaJournal.open(undefined,camp)
+ }
+ $('quest68').onclick=()=>showJournal()
  function pause(){
   if(claimPending)return
   popup('pause45')
@@ -2159,6 +2249,7 @@ const valley=(()=>{
    if(tree)return harvest(tree)
    if(near&&canReach(near))return search(near)
    if(fishingSpot())return startFishing()
+   if(atCamp())return showJournal(true)
    return message('No hay nada al alcance.',1300)
   }
   reset();player.dir=2;persistAdventure()
@@ -2212,7 +2303,7 @@ const valley=(()=>{
   $('multi46').dataset.live=String(!!membership)
   $('online46').textContent=membership?'En sala · '+(visitors.length+1)+'/6':''
   $('code46').textContent=membership?'Sala '+membership.code+(membership.host?' · Anfitrión':''):''
-  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad todos la versión 65':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
+  if(membership)$('message46').textContent=shared&&!shared.ready?'Sincronizando el mapa · Usad la misma versión del juego':'Eres J'+membership.id+' · '+(visitors.length+1)+' de 6 en línea'
  }
  function leave(){
   const old=membership
@@ -2552,7 +2643,7 @@ const valley=(()=>{
   if(k==='Escape'){e.preventDefault();if(!e.repeat){if(modal===$('travel49'))cancelTravel();else if(modal)close();else pause()}return}
   if(k==='x'&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){if(modal===$('travel49'))cancelTravel();else cancelAction();return}
   if(modal)return
-  if(k==='j'&&!e.repeat){AlbaJournal.open();return}
+  if(k==='j'&&!e.repeat){showJournal();return}
   if(k==='b'||k==='m'||k==='f'&&fishingSpot()){
    e.preventDefault()
    if(!e.repeat){if(k==='b')toggleBike();else if(k==='m')openAtlas(true);else startFishing()}
@@ -2581,11 +2672,11 @@ const valley=(()=>{
  // Overview samples the actual climate function. At street scale the atlas draws the live scene.
  const spans=[SIZE,10240,2560,640,160,64,32],maps=new Map()
  let mx=0,my=0,level=0,grab=null,scheduled=false
- function mapColor(x,y){
+ function mapColor(x,y,filterId){
   if(rim(x,y))return noise(x,y,30,49)>.58?'#ffeaca':'#996d56'
   if(inside(x,y))return '#f5c76f'
   const i=biome(x,y)
-  if(highlighted&&trips[i].id!==highlighted)return '#203d4a'
+  if(filterId&&trips[i].id!==filterId)return '#203d4a'
   if(wet(x,y,i))return i===14?'#266697':'#38adc1'
   if(abs(x)<2||abs(y)<2)return '#ffe4a1'
   return colors[i][noise(x,y,32,1)>.61?1:0]
@@ -2597,7 +2688,7 @@ const valley=(()=>{
   const el=canvas(n,n),g=el.getContext('2d')
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
    const x=floor(mx+(i-n/2)*step),y=floor(my+(j-n/2)*step)
-   g.fillStyle=mapColor(x,y);g.fillRect(i,j,1,1)
+   g.fillStyle=mapColor(x,y,highlighted);g.fillRect(i,j,1,1)
   }
   if(maps.size>=5)maps.delete(maps.keys().next().value)
   maps.set(key,el);return el
@@ -2637,6 +2728,12 @@ const valley=(()=>{
    ac.fillStyle=ink;ac.fillRect(-r,-r,2*r,2*r)
    ac.fillStyle='#ffe589';ac.fillRect(2-r,2-r,2*r-4,2*r-4);ac.restore()
    if(span<=2560)mapLabel(x,y-27,p.name,'#195547')
+  }
+  const camp=AlbaJournal.book().camp
+  if(camp&&abs(camp.x-mx)<span/2&&abs(camp.y-my)<span/2){
+   const x=px(camp.x),y=py(camp.y)
+   if(span>64||secretView||highlighted)drawCamp(ac,x,y)
+   if(span<=2560)mapLabel(x,y-40,'Campamento','#79412e')
   }
   advSave.pins.forEach((p,i)=>{
    const x=px(p.x),y=py(p.y)
@@ -2765,5 +2862,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,highlight:id=>openAtlas(false,id),message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
+ return {open,campInfo,locateCamp,currentArea,highlight:id=>openAtlas(false,id),message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
 })()

@@ -891,7 +891,7 @@ input,textarea{font:inherit;font-size:8px;width:100%;border:2px solid #404040;ba
 
 <div id="light56" aria-hidden="true"></div><div id="danger50" aria-hidden="true"></div>
 <div id="top45">
-<div class="badge45" id="place45"><strong id="region45"></strong><small id="status45"></small><small id="phase56"></small><div id="life47"><span aria-hidden="true">♥</span><progress aria-label="Vida del entrenador" id="hp47" value="100" max="100"></progress><b id="value47">100</b></div><small id="online46"></small><div id="endurance54" hidden><span aria-hidden="true">ϟ</span><progress id="energy54" value="100" max="100" aria-label="Resistencia"></progress></div></div>
+<div class="badge45" id="place45"><strong id="region45"></strong><small id="status45"></small><small id="phase56"></small><small id="weather68"></small><div id="life47"><span aria-hidden="true">♥</span><progress aria-label="Vida del entrenador" id="hp47" value="100" max="100"></progress><b id="value47">100</b></div><small id="online46"></small><div id="endurance54" hidden><span aria-hidden="true">ϟ</span><progress id="energy54" value="100" max="100" aria-label="Resistencia"></progress></div></div>
 
 <button id="bag46" data-icon="bag" title="Mochila y equipo" aria-label="Mochila y equipo" onclick="openFacility('bag')"></button>
 <button id="multi46" data-icon="people" title="Multijugador" aria-label="Multijugador"></button>
@@ -899,7 +899,7 @@ input,textarea{font:inherit;font-size:8px;width:100%;border:2px solid #404040;ba
 </div>
 <button id="miniBtn" title="Abrir mapa" aria-label="Abrir mapa"><canvas id="radar46" width="138" height="138"></canvas></button>
 <div id="ride64"><button id="bike64" title="Bicicleta (B)" aria-label="Bicicleta" aria-pressed="false"><svg viewBox="0 0 36 24" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="8" cy="16" r="6"/><circle cx="28" cy="16" r="6"/><path d="M8 16L14 6L19 16H8M19 16L25 6H14L12 3H9M28 16L24 2H29"/></svg><small id="bikeLock" hidden></small></button><span id="guide64" hidden></span></div>
-<div id="notices54"><div id="alarm47" hidden role="status"></div><div id="hint45" role="status" hidden></div><div id="arrival54" hidden aria-hidden="true"><span></span></div><div id="context46"></div><button id="quest68" hidden onclick="AlbaJournal.open()"></button><button id="cast63" hidden>Pescar</button></div>
+<div id="notices54"><div id="alarm47" hidden role="status"></div><div id="hint45" role="status" hidden></div><div id="arrival54" hidden aria-hidden="true"><span></span></div><div id="context46"></div><button id="quest68" hidden></button><button id="cast63" hidden>Pescar</button></div>
 <style>#valley:not(.edit46) #hud46.quiet55 :is(#pad46,#speed45){visibility:hidden;pointer-events:none}</style>
 <div id="hud46">
 <button id="pad46" aria-label="Mover"><i></i></button>
@@ -2851,7 +2851,7 @@ function renderTrip(note=''){
  $('rankInfo').textContent=advSave.avatar.name+' · Nv. '+level
  $('xpInfo').textContent=xp+' / 100 EXP'
  $('rankBar').value=xp
- $('coins44').textContent='$'+advSave.money
+ $('coins44').textContent=moneyLabel()
  const c=$('portrait44').getContext('2d')
  c.clearRect(0,0,64,64)
  person(c,advSave.avatar,32,60,0,0,2)

@@ -110,5 +110,5 @@ const AlbaCycle=(()=>{
    setTimeout(()=>{$('back56').hidden=false;$('back56').focus()},low?100:950)
   },low?450:2650)
  }
- return {day,index,elapse,setRoom,sync,description,enter,advance,plaque,caption}
+ return {day,index,period:()=>Math.floor(time()/phase),elapse,setRoom,sync,description,enter,advance,plaque,caption}
 })()

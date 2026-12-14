@@ -394,3 +394,5 @@ dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
 }
 
 #expedition .filters68 input::placeholder{color:#bcd5d7}
+#valley #weather68{color:#bceeee;font:700 12px system-ui}
+#valley #weather68:empty{display:none}
