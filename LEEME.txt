@@ -1,8 +1,14 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V71
+POKÉMON EVOLVED · VALLE DE ALBA · V72
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, journal.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, vault.js, horizon.js, alba70.css, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
+
+NOVEDADES DE LA V72 · IA, HUIDA Y AHORRO
+
+Al huir de un encuentro, el rival se queda en el mapa. Los perseguidores intentan anticipar tu marcha mientras te ven. En Explorar Alba → Combates puedes consultar las decisiones del rival tras la pelea.
+
+En Mercado → Banco Alba o en la sucursal, abre Mi cuenta. En Ahorro puedes asignar un porcentaje de los premios de victoria a una meta. Esta opción viene desactivada. En Objetos puedes elegir cuántas pociones y bolas conservar. Consulta NOVEDADES.md para más detalles.
 
 NOVEDADES DE LA V71 · SALAS Y COMPAÑEROS
 

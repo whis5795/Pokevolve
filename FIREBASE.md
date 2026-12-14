@@ -4,7 +4,7 @@ La configuración web de pokevolve-80ebb está en firebase-config.js. Puedes con
 
 1. En Firebase Console selecciona el proyecto pokevolve-80ebb. En Authentication, abre Método de acceso y habilita Anónimo. Guarda el cambio.
 2. En Realtime Database selecciona la base de pokevolve-80ebb. Abre Reglas y publica el contenido de database.rules.json. Si ya tienes otras aplicaciones en esa base, conserva sus reglas y combina la rama pokevolve. Comprueba que la raíz no conceda permisos públicos. Los permisos más amplios de un antecesor tienen prioridad.
-3. Publica los archivos web de la versión 71 en el mismo dominio que usabas antes. Con la página abierta en dos dispositivos, entra en el valle y pulsa Multijugador. Crea la sala en uno y escribe el código en el otro.
+3. Publica los archivos web de la versión 72 en el mismo dominio que usabas antes. Con la página abierta en dos dispositivos, entra en el valle y pulsa Multijugador. Crea la sala en uno y escribe el código en el otro.
 
 ## Comprobación de la v71
 

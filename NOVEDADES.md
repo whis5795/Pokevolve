@@ -1,6 +1,23 @@
-# Pokevolve · Guía de las versiones 70 y 71
+# Pokevolve · Guía de las versiones 70 a 72
 
 Desde el valle, pulsa **H** o abre **Pausa → Explorar Alba**. Para jugar con amigos, pulsa el icono de dos personas. Comprueba que todos veis la misma versión en la portada.
+
+## Versión 72 · Persecuciones, rivales y Banco Alba
+
+**Al huir** de un encuentro del mapa, el Pokémon se queda en el valle y puedes volver a acercarte. Los perseguidores vuelven a dar un aviso de tres segundos. En una sala sincronizada, el anfitrión libera el encuentro cuando vuelves a explorar, también si se cancela un combate en pareja. La aparición sigue sujeta al horario de la especie y a los cambios de zona. Los combates nuevos empiezan con los PS del rival restaurados.
+
+**IA de exploración.** Los perseguidores pueden anticipar hasta 1,25 casillas de movimiento visible. Si un obstáculo les tapa la vista, buscan tu última posición conocida durante un máximo de 2,5 segundos. El aviso del valle indica cuándo están buscando el rastro.
+
+**IA de combate.** El rival de aventura recuerda hasta cinco ataques de daño que ha visto por integrante durante ese combate. Puede cambiar a un compañero resistente o protegerse ante un ataque en preparación. También valora el clima, las pantallas defensivas y el daño de entrada al cambiar. Puedes consultar hasta 24 decisiones por combate en **Explorar Alba → Combates → Últimos combates → Decisiones del rival**. La memoria de combate se reinicia al comenzar otro. No se envían tus decisiones a ningún servicio de IA.
+
+**Banco Alba.** Abre **Explorar Alba → Mercado → Banco Alba** o pulsa **Mi cuenta** en la sucursal.
+
+- **Cuenta** permite depositar y retirar en cualquier pueblo. Fuera de los pueblos puedes consultar los saldos.
+- **Ahorro** permite nombrar tu meta y separar el 10 %, 25 % o 50 % de cada premio de victoria en la aventura. Empieza desactivado. Se redondea hacia abajo y nunca se aparta más de lo que falta para alcanzar la meta. El resumen muestra el dinero que recibes en el bolsillo y la cantidad enviada al banco. Si retiras dinero y vuelves a estar por debajo de la meta, el ahorro se reanuda.
+- **Objetos** muestra una vista previa de las bolas y pociones que puedes depositar. Elige cuántas quieres conservar por tipo. Para retirar objetos usa la sucursal.
+- **Historial** muestra los veinte movimientos más recientes.
+
+Estas funciones se ejecutan en tu dispositivo con monedas del juego. No requieren suscripciones, claves de IA ni activar las reglas de nube opcionales. El modo compartido utiliza la conexión de la sala.
 
 ## Primera ruta recomendada
 
@@ -22,7 +39,7 @@ Desde el valle, pulsa **H** o abre **Pausa → Explorar Alba**. Para jugar con a
 | 50–51 | La IA local de persecución comprueba la visibilidad y busca una ruta hasta la última posición vista. Tras 2,5 segundos sin visión abandona el rastro. En combate el rival puntúa movimientos y cambios según la situación visible, el daño esperado, la precisión, los estados, la prioridad y los PS. La elección incluye una pequeña variación y no consulta la orden que acabas de elegir. Ambas IA funcionan en el dispositivo. |
 | 52–54, 56–58 | Transición de entrada y efectos de ataque, Torre con récord tras la Liga, ocho informes recientes y tres formaciones que recuperan a los integrantes del PC. Si falta alguien, la formación no se aplica. |
 | 61–72 | En **Hogar y taller** puedes comprar casa, colocar muebles, tener una mascota y un acuario, montar una base junto al campamento, cultivar, cocinar y fabricar objetos. Consigue mineral en la cueva. **Mercado → Sastrería** permite probar ropa y guardar un conjunto. |
-| 74–79 | El puesto vende a los vecinos durante la exploración. Hay oficios, mercader itinerante, precios por localidad y encargos de entrega. **Mercado → Banco Alba** muestra los 20 últimos movimientos, una meta de ahorro y depósitos de 100 monedas. En un pueblo puedes guardar las curas y bolas que excedan de cinco por tipo, hasta agotar el espacio del banco. Para retirar, visita una sucursal. |
+| 74–79 | El puesto vende a los vecinos durante la exploración. Hay oficios, mercader itinerante, precios por localidad y encargos de entrega. **Mercado → Banco Alba** muestra los 20 últimos movimientos, una meta de ahorro y depósitos de importe variable. En un pueblo puedes guardar los excedentes de pociones y bolas. Para retirar objetos, visita una sucursal. |
 | 81–85 | En **Ajustes → Cámara → Gráficos avanzados** se agrupan iluminación, sombras, reflejos, agua, vegetación, huellas y clima en la vista clásica. El ahorro de batería limita los efectos. |
 | 86–88, 90–92 | Edificios y entradas, nuevos paneles de exploración y sala, búsqueda de mochila por nombre o descripción sin distinguir tildes, música y ambiente. **Cámara** permite encuadrar, filtrar y guardar un PNG sin los controles. |
 | 93–96 | **Partidas → Copias y nube** permite recuperar versiones locales y vincular una copia cifrada. Hay hasta seis copias locales por ranura. Guarda la clave por separado. La restauración en otro dispositivo se inicia manualmente. |

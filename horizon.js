@@ -62,6 +62,10 @@ const Horizons=(()=>{
     if(Array.isArray(v)&&Array.isArray(x[k])||typeof v==='object'&&!Array.isArray(v)&&x[k]&&typeof x[k]==='object'&&!Array.isArray(x[k])||typeof v!=='object'&&typeof x[k]===typeof v)a[k]=x[k]
    }
    if(x)for(const k of ['follow','ride','boost','event','crop','goal','food','home','camp','delivery','trophy','quest','floor','leagueBest','gift','wardrobe','ferry','mineAt','shop','base','task','streak','groupKey','board','favor'])if(Object.hasOwn(x,k))a[k]=x[k]
+   if(!Number.isSafeInteger(a.goal)||a.goal<1||a.goal>999999999)a.goal=0
+   a.goalName=typeof x?.goalName==='string'?x.goalName.slice(0,28):''
+   a.rate=a.goal&&[10,25,50].includes(x?.rate)?x.rate:0
+   a.reserve=Number.isInteger(x?.reserve)?clamp(x.reserve,0,999):5
    advSave.alba70=a;past=[];friend=null;nextEvent=a.walk+55+rnd(45);band=[]
   }
   const a=advSave.alba70,d=Math.floor(Date.now()/86400000)
@@ -74,14 +78,34 @@ const Horizons=(()=>{
   }
   return a
  }
+ // Solo se anticipa el movimiento visible. Al perder la visión se busca la última casilla vista.
  function sight(o,target,legal,dt){
   const dx=target.x-o.x,dy=target.y-o.y,len=Math.ceil(Math.hypot(dx,dy))
-  if(len>12){o.trail70=null;o.lost70=0;return false}
+  o.intercept=null
+  if(len>12){o.trail70=o.sample=null;o.lost70=0;return false}
   for(let i=1;i<len;i++)if(!legal(Math.round(o.x+i*dx/len),Math.round(o.y+i*dy/len),o.water)){
+   o.sample=null
    o.lost70=(o.lost70||0)+dt
    return !!o.trail70&&o.lost70<2.5&&(o.hunting||!!o.alert)
   }
-  o.trail70={x:target.x,y:target.y};o.lost70=0;return true
+  const {x,y}=target
+  o.trail70={x,y};o.lost70=0
+  if(!o.hunting||len<=3||!o.sample){o.sample={x,y,age:0};return true}
+  const p=o.sample
+  p.age+=dt
+  if(p.age>=.18){
+   const vx=(x-p.x)/p.age,vy=(y-p.y)/p.age,speed=Math.hypot(vx,vy)
+   o.sample={x,y,age:0}
+   if(speed>=1&&speed<=11){
+    const lead=Math.min(.32,1.25/speed)
+    const a=Math.round(x+vx*lead),b=Math.round(y+vy*lead)
+    if(legal(a,b,o.water)&&legal(a,Math.round(y),o.water)&&legal(Math.round(x),b,o.water)){
+     o.sample.aim={x:a,y:b}
+    }
+   }
+  }
+  o.intercept=o.sample.aim||null
+  return true
  }
  function ecology(wild,legal,t){
   if(t-lastEco<1250)return
@@ -222,7 +246,7 @@ const Horizons=(()=>{
  function finish(result,battle){
   const a=data(),b=challenge;challenge=null
   if(stats){
-   a.logs.unshift({...stats,result,rival:D[battle.foes[0].id-1][0]})
+   a.logs.unshift({...stats,result,analysis:G.analysis||[],rival:D[battle.foes[0].id-1][0]})
    a.logs.length=Math.min(8,a.logs.length);stats=null
   }
   if(result!=='win'){if(b?.kind==='tower')a.tower=0;return ''}
@@ -352,6 +376,11 @@ const Horizons=(()=>{
     const info=el(log,'details')
     el(info,'summary',row.rival+' · '+({win:'Victoria',loss:'Derrota',captured:'Captura',escaped:'Retirada'}[row.result]||row.result))
     text(info,row.turns+' rondas · '+row.damage+' PS infligidos · '+row.loss+' PS recibidos · '+row.hits+' impactos')
+    if(row.analysis?.length){
+     const details=el(info,'details')
+     el(details,'summary','Decisiones del rival')
+     for(const line of row.analysis)text(details,line)
+    }
     for(const line of row.record)text(info,line)
    }
   }
@@ -691,29 +720,128 @@ const Horizons=(()=>{
    button(box,'Guardar y vestir · 60 ₽',()=>{pay(60);a.wardrobe={...av};s.avatar=av;update(market)},s.money>=60)
    if(a.wardrobe)button(box,'Recuperar último conjunto',()=>{for(const k of ['style','hair','shirt','pants','outfit','hat','accessory'])s.avatar[k]=a.wardrobe[k];update(market)})
   }
-  function bank(){
-   title('Banco Alba',market)
-   const b=s.bank
-   const box=section('Ahorro · '+b.money+' ₽','Disponible · '+bal()+'. Para retirar fondos, visita una sucursal.')
-   const amount=el(box,'input');amount.type='number';amount.min=1;amount.max=999999999;amount.value=a.goal||5000;amount.setAttribute('aria-label','Meta en monedas')
-   button(box,'Fijar meta',()=>{if(!amount.value||!amount.checkValidity())return say('Introduce una cantidad válida.');a.goal=+amount.value;update(bank)})
-   if(a.goal){const bar=el(box,'progress');bar.max=a.goal;bar.value=b.money;text(box,b.money>=a.goal?'¡Meta cumplida!':'Faltan '+(a.goal-b.money)+' ₽')}
-   button(box,'Depositar 100 ₽',()=>{pay(100);b.money+=100;ledger('Depósito · 100 ₽');update(bank)},s.money>=100&&!!town)
-   button(box,'Guardar excedentes de curas y bolas',()=>{
-    let sum=0
-    for(const k of Object.keys(s.bag)){
-     if(!BALL_DATA[k]&&!MEDICINE_HP[k])continue
-     const n=Math.min(s.bag[k]-5,999-(b.items[k]||0))
-     if(n>0){s.bag[k]-=n;b.items[k]=(b.items[k]||0)+n;sum+=n}
+  function bank(page='cuenta'){
+   if(typeof page!=='string')page='cuenta'
+   title('Banco Alba',houseIndex==='bank'?null:market)
+   const b=s.bank,fmt=n=>n.toLocaleString('es-ES',{useGrouping:true})+' ₽'
+   const box=section(a.goal?(a.goalName||'Mi meta'):'Cuenta personal')
+   box.classList.add('vista70')
+   const balances=pair(box)
+   for(const [label,n] of [['En el banco',b.money],['En el bolsillo',s.money]]){
+    const col=el(balances,'div')
+    el(col,'small',label);el(col,'strong',fmt(n),'sum72')
+   }
+   if(a.goal){
+    const bar=el(box,'progress');bar.max=a.goal;bar.value=b.money;bar.setAttribute('aria-label','Progreso de ahorro')
+    text(box,b.money>=a.goal?'¡Meta cumplida! · '+fmt(a.goal):'Faltan '+fmt(a.goal-b.money)+' de '+fmt(a.goal))
+   }
+   const tabs=el(body,'div','','tabs72')
+   for(const [id,label] of [['cuenta','Cuenta'],['ahorro','Ahorro'],['objetos','Objetos'],['registro','Historial']]){
+    button(tabs,label,()=>bank(id)).setAttribute('aria-pressed',String(id===page))
+   }
+   function commit(fn){
+    const old={money:s.money,bag:s.bag,bank:{...b},settings:{goal:a.goal,goalName:a.goalName,rate:a.rate,reserve:a.reserve,history:a.history.slice()}}
+    const msg=fn()
+    if(!persistAdventure()){
+     s.money=old.money;s.bag=old.bag;Object.assign(b,old.bank);Object.assign(a,old.settings)
+     return say('No se pudo guardar. Operación cancelada.')
     }
-    if(sum)ledger('Objetos guardados · '+sum)
-    update(bank,'Guardados '+sum+' objetos. Conservas hasta cinco por tipo si hay espacio en el banco.')
-   },!!town)
-   const history=section('Últimos movimientos','Se registran las operaciones a partir de esta versión.')
-   for(const line of a.history)text(history,line)
+    refreshQuickItems();bank(page);say(msg)
+   }
+   function number(parent,label,value,min,max){
+    const field=el(parent,'label',label,'num72')
+    const input=el(field,'input')
+    Object.assign(input,{type:'number',value,min,max,step:1,required:true,inputMode:'numeric'})
+    return input
+   }
+   if(page==='cuenta'){
+    const panel=section('Mover monedas',town?'Los depósitos se conservan si te noquean.':'Visita un pueblo para depositar o retirar.')
+    const amount=number(panel,'Cantidad',100,1,Number.MAX_SAFE_INTEGER)
+    const quick=el(panel,'div','','quick72')
+    for(const [label,value] of [['100',100],['500',500],['Mitad del bolsillo',Math.floor(s.money/2)]]){
+     button(quick,label,()=>{amount.value=value;preview()},value>0)
+    }
+    const after=text(panel,''),row=pair(panel)
+    function move(sign){
+     const n=amount.valueAsNumber,delta=n*sign
+     if(!town||!amount.checkValidity()||!Number.isSafeInteger(n)||Math.min(s.money-delta,b.money+delta)<0||
+        !Number.isSafeInteger(b.money+delta)||!Number.isSafeInteger(s.money-delta))return say('Revisa la cantidad y el saldo disponible.')
+     commit(()=>{
+      s.money-=delta;b.money+=delta
+      const msg=(sign>0?'Depósito':'Retiro')+' · '+fmt(n)
+      ledger(msg);return msg
+     })
+    }
+    const put=button(row,'Depositar',()=>move(1),true,'primary70'),take=button(row,'Retirar',()=>move(-1))
+    function preview(){
+     const n=amount.valueAsNumber,valid=town&&amount.checkValidity()&&Number.isSafeInteger(n)
+     put.disabled=!valid||n>s.money||!Number.isSafeInteger(b.money+n)
+     take.disabled=!valid||n>b.money||!Number.isSafeInteger(s.money+n)
+     after.textContent=!town?'':!put.disabled?'Si depositas, te quedan '+fmt(s.money-n)+' en el bolsillo.':!take.disabled?'Si retiras, quedan '+fmt(b.money-n)+' en el banco.':'Introduce una cantidad disponible.'
+    }
+    amount.oninput=preview;preview()
+    button(body,a.rate?'Ahorro por victoria · '+a.rate+' %':'Configurar ahorro por victoria',()=>bank('ahorro'))
+   }else if(page==='ahorro'){
+    const panel=section('Ahorro por victoria','Solo se apartan monedas de los premios de aventura. El ahorro se detiene al alcanzar la meta y se reanuda si bajas de ella.')
+    const label=el(panel,'input')
+    Object.assign(label,{maxLength:28,value:a.goalName||'',placeholder:'Nombre de la meta'})
+    label.setAttribute('aria-label','Nombre de la meta')
+    const amount=number(panel,'Objetivo en monedas',a.goal||5000,1,999999999)
+    const rates=el(panel,'div','','quick72')
+    let rate=a.rate||0
+    for(const n of [0,10,25,50]){
+     const opt=button(rates,n?n+' %':'Sin ahorro',()=>{
+      rate=n
+      for(const child of rates.children)child.setAttribute('aria-pressed',String(child===opt))
+     })
+     opt.setAttribute('aria-pressed',String(rate===n))
+    }
+    button(panel,'Guardar meta',()=>{
+     if(!amount.checkValidity())return say('Introduce un objetivo válido.')
+     commit(()=>{a.goal=amount.valueAsNumber;a.goalName=label.value.trim();a.rate=rate;return 'Meta guardada.'})
+    },true,'primary70')
+    if(a.goal)button(panel,'Quitar meta y desactivar ahorro',()=>commit(()=>{a.goal=0;a.goalName='';a.rate=0;return 'Tu saldo se conserva.'}))
+   }else if(page==='objetos'){
+    const panel=section('Guardar excedentes',town?'Elige cuántas pociones y bolas conservar de cada tipo. Para retirar objetos, visita la sucursal.':'Visita un pueblo para guardar objetos.')
+    const keep=number(panel,'Conservar por tipo',a.reserve??5,0,999)
+    const list=el(panel,'div','','list72')
+    const plan=()=>Object.keys(s.bag).filter(k=>Object.hasOwn(BALL_DATA,k)||Object.hasOwn(MEDICINE_HP,k))
+     .map(k=>[k,Math.min(s.bag[k]-keep.valueAsNumber,999-(b.items[k]||0))]).filter(([,n])=>n>0)
+    const send=button(panel,'Guardar en el banco',()=>{
+     if(!town||!keep.checkValidity()||!plan().length)return
+     commit(()=>{
+      const rows=plan()
+      a.reserve=keep.valueAsNumber;s.bag={...s.bag};b.items={...b.items}
+      for(const [k,n] of rows){s.bag[k]-=n;b.items[k]=(b.items[k]||0)+n}
+      const msg='Depósito · '+rows.map(([k,n])=>STORY_ITEMS[k].n+' ×'+n).join(', ')
+      ledger(msg);return 'Objetos guardados.'
+     })
+    },true,'primary70')
+    function preview(){
+     const rows=keep.checkValidity()?plan():[]
+     list.replaceChildren()
+     send.disabled=!town||!rows.length
+     for(const [k,n] of rows)text(list,STORY_ITEMS[k].n+' ×'+n+' → banco')
+     if(!rows.length)text(list,keep.checkValidity()?'Sin excedentes con espacio disponible.':'Introduce un entero de 0 a 999.')
+    }
+    keep.oninput=preview;preview()
+   }else{
+    const panel=section('Últimos 20 movimientos')
+    if(!a.history.length)text(panel,'Todavía no hay movimientos.')
+    for(const line of a.history)text(panel,line)
+   }
   }
-  if(Number.isInteger(houseIndex)&&town)explore('house',houseIndex)
+  if(houseIndex==='bank')bank()
+  else if(Number.isInteger(houseIndex)&&town)explore('house',houseIndex)
   else home()
+  return dlg
+ }
+ function saveReward(prize){
+  const a=data(),bank=advSave.bank
+  if(!a.rate||!Number.isSafeInteger(prize)||prize<=0||bank.money>=a.goal)return 0
+  const n=Math.min(Math.floor(prize*a.rate/100),a.goal-bank.money)
+  if(n>0){bank.money+=n;ledger('Ahorro por victoria · '+n+' ₽')}
+  return n
  }
  function ledger(line){
   const a=data()
@@ -736,5 +864,5 @@ const Horizons=(()=>{
   }
   return {grid,stones:[rooms[4],rooms[15],rooms[28]],ore:rooms[20]}
  }
- return {open,sight,scene,walk,season,pace,ecology,startFight,finish,log,flourish,layout,ledger,data}
+ return {open,saveReward,sight,scene,walk,season,pace,ecology,startFight,finish,log,flourish,layout,ledger,data}
 })()

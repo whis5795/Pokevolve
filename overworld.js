@@ -737,7 +737,7 @@ const valley=(()=>{
  }
  // Normal wildlife follows a reversible, seeded trail on the Firebase clock.
  // Only claims and active chases need to travel through the room.
- let shared=null,claimPending=false,encounterKey='',waitingWild=null
+ let shared=null,claimPending=false,encounterKey='',waitingWild=null,encounter=null,retreat=null
  const spawnKey=o=>o.ax+','+o.ay
  // Nest anchors use the same seeded map as other wildlife. No atlas markers.
  const nestsByBlock=new Map(),nestSpecies=new Set([59,64])
@@ -845,7 +845,7 @@ const valley=(()=>{
   localWild=[];near=null;setPursuit(false)
  }
  function makeWorld(creating,solo=false){
-  const state={origin:solo?0:Date.now()-advSave.worldMs,looted:{},cuts:{},hidden:{},hunts:{}},cache=new Map()
+  const state={origin:solo?0:Date.now()-advSave.worldMs,looted:{},cuts:{},hidden:{},hunts:{},clocks:{}},cache=new Map()
   let last=0,offset=0,ready=creating
   const now=()=>solo?advSave.worldMs:Date.now()+offset
   const validKey=k=>/^-?\d{1,5},-?\d{1,5}$/.test(k)&&k.split(',').every(n=>+n>=-HALF&&+n<HALF)
@@ -864,6 +864,7 @@ const valley=(()=>{
    if(!Object.values(packet.hunts).every(h=>h&&['x','y','toX','toY','start','seat','dir'].every(k=>Number.isFinite(h[k]))))return
    if(Number.isFinite(packet.origin))state.origin=packet.origin
    if(packet.looted&&Object.keys(packet.looted).every(validKey)&&Object.values(packet.looted).every(Number.isFinite))state.looted=packet.looted
+   state.clocks=Object.fromEntries(Object.entries(packet.clocks||{}).filter(([key,n])=>validKey(key)&&Number.isFinite(n)&&n>=0).slice(-48))
    const old=state.cuts
    Object.assign(state,{cuts:packet.cuts,hidden:packet.hidden,hunts:packet.hunts})
    ready=true
@@ -915,16 +916,35 @@ const valley=(()=>{
      state.hunts[key]={seat,x:post.x,y:post.y,toX:post.x,toY:post.y,start:t-3000,dir:1,angry:true}
      return elapsed<1500?2:1
     }
-    if(!o.guardian&&!hunt)patrol(o,t)
+    if(!o.guardian&&!hunt)patrol(o,t-(state.clocks[key]||0))
     if(distance(hunt?.x??o.x,hunt?.y??o.y)>2.75||inTown(point.x,point.y))throw Error('Acércate al Pokémon.')
     if(JSON.stringify(state).length>32000)throw Error('Espera a que terminen otros encuentros.')
-    state.hidden[key]={seat,until:t+30000}
+    state.hidden[key]={seat,until:t+30000,started:t,guard:!!o.guardian}
+    if(hunt)state.hidden[key].chase={x:hunt.x,y:hunt.y,dir:hunt.dir,angry:!!hunt.angry}
     if(arena&&Object.keys(players).length>1){
      Object.assign(state.hidden[key],{joinUntil:t+3000,x:hunt?.x??o.x,y:hunt?.y??o.y})
     }
     delete state.hunts[key]
     return state.hidden[key].joinUntil?'wait':'solo'
    }
+  }
+  // Solo el dueño de la reserva puede liberar un encuentro individual.
+  // Para encuentros en pareja, el anfitrión marca la cancelación desde el árbitro.
+  function cancelPair(key){
+   const h=state.hidden[key]
+   if(h?.ally)h.cancelled=true
+  }
+  function release(key,h,t,seat){
+   if(h.chase){
+    const {x,y,dir,angry}=h.chase
+    state.hunts[key]={seat,x,y,toX:round(x),toY:round(y),start:t,dir,angry}
+   }else if(!h.guard&&Number.isFinite(h.started)){
+    const pause=state.clocks[key]||0
+    delete state.clocks[key]
+    state.clocks[key]=pause+Math.max(0,t-h.started)
+    if(Object.keys(state.clocks).length>48)delete state.clocks[Object.keys(state.clocks)[0]]
+   }
+   delete state.hidden[key]
   }
   function tick(players){
    const t=now(),dt=clamp((t-last)/1000,0,.25)
@@ -939,6 +959,12 @@ const valley=(()=>{
     delete state.cuts[key];refreshTree(x,y)
    }
    for(const [key,h] of Object.entries(state.hidden)){
+    const owner=players[h.seat],ally=players[h.ally]
+    const fled=!h.ally&&owner?.retreat?.key===key&&owner.retreat.started===h.started
+    if(fled||h.cancelled){
+     const seat=owner&&!owner.away?h.seat:ally&&!ally.away?h.ally:null
+     if(seat){release(key,h,t,seat);continue}
+    }
     if(h.joinUntil&&(!players[h.seat]||t>=h.joinUntil))delete h.joinUntil
     if((players[h.seat]?.fighting===key||players[h.ally]?.fighting===key)&&h.until<t+15000)h.until=t+30000
     if(h.until<=t)delete state.hidden[key]
@@ -955,7 +981,7 @@ const valley=(()=>{
     if(!o||state.hidden[key]||o.nightOnly&&!isNight(t-state.origin)){delete state.hunts[key];continue}
     let hunt=state.hunts[key]
     if(!hunt){
-     patrol(o,t)
+     patrol(o,t-(state.clocks[key]||0))
      const seat=Object.keys(players).find(i=>{
       const p=players[i]
       return !p.away&&!inTown(p.x,p.y)&&dist((o.nest?o.ax:o.x)-p.x,(o.nest?o.ay:o.y)-p.y)<=5.5&&afloat(p.x,p.y)===o.water
@@ -984,9 +1010,16 @@ const valley=(()=>{
        dist(hunt.x-target.x,hunt.y-target.y)>(hunt.angry?24:running?10:6.5)){
      delete state.hunts[key];continue
     }
+    if(!hunt.angry){
+     if(o.trackStart!==hunt.start){
+      o.trackStart=hunt.start;o.trail70=o.sample=null;o.lost70=0
+     }
+     Object.assign(o,{x:hunt.x,y:hunt.y,hunting:running,alert:1})
+     if(!Horizons.sight(o,target,roamingTile,dt)){delete state.hunts[key];continue}
+     hunt.searching=o.lost70>0
+    }
     if(running){
      Object.assign(o,hunt,{angry:!!hunt.angry,hunting:true,wait:0,walking:false})
-     if(!hunt.angry&&!Horizons.sight(o,target,roamingTile,dt)){delete state.hunts[key];continue}
      advance(o,dt,target)
      for(const k of ['x','y','toX','toY','dir','walking'])hunt[k]=o[k]
     }
@@ -1002,17 +1035,17 @@ const valley=(()=>{
    }
    if(!ready||waiting)return false
    const hunt=state.hunts[key],time=now()
-   if(!hunt){patrol(o,time);return true}
+   if(!hunt){patrol(o,time-(state.clocks[key]||0));return true}
    const t=performance.now(),f=1-Math.exp(-Math.max(0,t-(o.drawAt||0))/65)
    if(hunt.watching||o.watching||dist(o.x-hunt.x,o.y-hunt.y)>5){o.x=hunt.x;o.y=hunt.y}
    o.angry=!!hunt.angry;o.watching=!!hunt.watching
    o.drawAt=t;o.x+=(hunt.x-o.x)*f;o.y+=(hunt.y-o.y)*f
    o.walking=hunt.walking;o.dir=hunt.dir
    o.alert=hunt.seat===seat&&!hunt.watching?Math.max(.001,(time-hunt.start)/1000):0
-   o.hunting=o.alert>=3
+   o.searching=!!hunt.searching;o.hunting=o.alert>=3
    return true
   }
-  const api={state,receive,claim,tick,place,time:()=>Math.max(0,now()-state.origin),clock:n=>{
+  const api={state,receive,claim,tick,place,cancelPair,time:()=>Math.max(0,now()-state.origin),clock:n=>{
     if(creating){
      state.origin+=n-offset
      for(const key of Object.keys(state.looted))state.looted[key]+=n-offset
@@ -1085,7 +1118,10 @@ const valley=(()=>{
   return null
  }
  function advance(o,dt,target=player){
-  if(o.hunting&&o.trail70&&o.lost70>0)target=o.trail70
+  if(o.hunting&&!o.angry){
+   if(o.trail70&&o.lost70>0)target=o.trail70
+   else if(o.intercept)target=o.intercept
+  }
   let dx=o.toX-o.x,dy=o.toY-o.y,d=dist(dx,dy)
   if(d<.001){
    o.x=o.toX;o.y=o.toY;o.walking=false
@@ -1194,6 +1230,7 @@ const valley=(()=>{
    if(o.danger&&!o.leaving){
     const d=gap(o)
     const sight=Horizons.sight(o,player,roamingTile,activeSeconds)
+    o.searching=o.lost70>0
     if(!sight||safe||d>(o.hunting?10:o.alert?6.5:5.5)||o.water!==boat){
      if(o.hunting){
       o.hunting=false
@@ -1244,7 +1281,7 @@ const valley=(()=>{
   alarm.hidden=!alert
   if(alert){
    const name=(alert.angry?'Guardián furioso · ':alert.nest?'Guardián · ':'Alfa ')+D[alert.species-1][0]
-   const text=alert.hunting?'¡'+name+' te persigue!':name+' te observa · '+Math.ceil(3-alert.alert)+' s'
+   const text=alert.searching?name+' busca tu rastro':alert.hunting?'¡'+name+' te persigue!':name+' te observa · '+Math.ceil(3-alert.alert)+' s'
    if(alarm.textContent!==text)alarm.textContent=text
   }else if(safe){
    const watch=Object.values(simulation.state.hunts).find(h=>h.watching&&h.seat===(membership?.id||1))
@@ -2131,6 +2168,7 @@ const valley=(()=>{
  function open(){
   encounterKey=''
   if(worldSave!==advSave){
+   encounter=retreat=null
    soloNests=null
    activeZone=candidate='';arrivalFx?.cancel();$('arrival54').hidden=true
    advSave.stamina=Number.isFinite(advSave.stamina)?clamp(advSave.stamina,0,100):100
@@ -2271,12 +2309,37 @@ const valley=(()=>{
   persistAdventure()
   forage(chosen)
   if(encounterBusy){
-   if(shared)encounterKey=spawnKey(chosen)
-   else if(chosen.nest){
-    delete soloNests.state.hunts[spawnKey(chosen)]
-    soloNests.state.hidden[spawnKey(chosen)]={seat:1,until:advSave.worldMs+30000}
-   }else if(!chosen.guardian)withdraw(chosen,30000)
+   const key=spawnKey(chosen)
+   encounter={chosen,key,world:shared,started:shared?.state.hidden[key]?.started}
+   if(shared)encounterKey=key
    near=null;hitDelay=2
+  }
+ }
+ function finishEncounter(result,foe){
+  if(!encounter)return
+  const {chosen:o,key,world,started}=encounter
+  encounter=null
+  if(result==='escaped'){
+   hitDelay=3
+   o.returnShiny=!!foe.shiny
+   if(world){
+    if(world===shared&&Number.isFinite(started))retreat={key,started}
+   }else if(o.nest){
+    const hunt=soloNests.state.hunts[key]
+    if(hunt)hunt.start=advSave.worldMs
+   }else if(!o.guardian){
+    Object.assign(o,{hideUntil:0,leaving:false,route:null,alert:0,hunting:false,walking:false,
+     trail70:null,sample:null,lost70:0,wait:1.5,retry:performance.now()+5000})
+    if(o.danger)travelers.add(o)
+    else travelers.delete(o)
+   }
+  }else{
+   delete o.returnShiny
+   if(world)return
+   if(o.nest){
+    delete soloNests.state.hunts[key]
+    soloNests.state.hidden[key]={seat:1,until:advSave.worldMs+30000}
+   }else if(!o.guardian)withdraw(o,30000)
   }
  }
  // Fishing is local to each player and leaves roaming residents alone.
@@ -2399,7 +2462,7 @@ const valley=(()=>{
   connecting(false)
   sampleRoom();roomSample=0;AlbaCycle.setRoom(null)
   if(shared){shared=null;soloNests=makeWorld(true,true);invalidateRoom()}
-  claimPending=false;waitingWild=null;encounterKey=''
+  claimPending=false;waitingWild=null;encounterKey='';retreat=null
   epoch++;clearTimeout(timer);membership=null;visitors=[];pending=false;queued=null;friends.clear()
   report()
   if(old)request('leave',old).catch(()=>{})
@@ -2427,7 +2490,7 @@ const valley=(()=>{
  function locationPacket(){
   return {x:round(player.x*100)/100,y:round(player.y*100)/100,dir:player.dir,heading:round(heading(player)*1000)/1000,
    level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),chat:friends.chat(),...friends.routeData(),
-   bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
+   bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey,retreat}
  }
  let nextPacket=0
  async function request(action,session){
@@ -2537,6 +2600,7 @@ const valley=(()=>{
     if(result.granted)cmd.done(result.reward)
     else message(result.warning||'Acción cancelada. Vuelve a intentarlo.')
    }
+   if(retreat&&shared?.state.hidden[retreat.key]?.started!==retreat.started)retreat=null
    if(result.resumed)message('Conexión recuperada. Revisa el turno antes de continuar.')
    if(result.changed){
     friends.clear()
@@ -3056,5 +3120,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,fit,onWater:()=>afloat(player.x,player.y),town:townHere,towns:()=>settlements,focus70:()=>focus,leaveMenu:close,campInfo,locateCamp,currentArea,highlight:id=>openAtlas(false,id),message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
+ return {open,fit,finishEncounter,onWater:()=>afloat(player.x,player.y),town:townHere,towns:()=>settlements,focus70:()=>focus,leaveMenu:close,campInfo,locateCamp,currentArea,highlight:id=>openAtlas(false,id),message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
 })()

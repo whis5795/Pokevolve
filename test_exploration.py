@@ -121,7 +121,7 @@ class ExplorationTest(unittest.TestCase):
     def test_gym_and_persistent_medal(self):
         p = self.page
         p.locator('#avatarGo').click()
-        p.evaluate("""()=>{CFG.reduceFlashes=true;CFG.tx=2;advSave.party[0].lv=100;advSave.party[0].moves=['Rapidez']}""")
+        p.evaluate("""()=>{CFG.reduceFlashes=true;CFG.tx=2;advSave.party[0].lv=100;advSave.party[0].moves=['Rapidez'];Object.assign(Horizons.data(),{rate:25,goal:2000})}""")
         p.keyboard.press('h')
         p.locator('.al70').get_by_text('Circuito',exact=False).click()
         p.get_by_text('Hoja · Nv.',exact=False).click()
@@ -132,6 +132,8 @@ class ExplorationTest(unittest.TestCase):
         p.locator('#summary37').wait_for()
         self.assertEqual(p.evaluate('loadAdventure().alba70.badges'), 1)
         self.assertGreater(p.evaluate('advSave.alba70.logs[0].damage'), 0)
+        self.assertEqual(p.evaluate('[loadAdventure().bank.money,loadAdventure().money]'),[15,1645])
+        self.assertTrue(p.evaluate('loadAdventure().alba70.logs[0].analysis.length'))
 
     def test_editor(self):
         for width, height in [(320, 568), (390, 844), (844, 390), (1180, 757)]:
@@ -253,6 +255,120 @@ class ExplorationTest(unittest.TestCase):
         guest.locator('#join46').click()
         guest.locator('[data-mode=trade][aria-pressed=true]').wait_for()
         self.assertTrue(guest.get_by_text('Enviar invitación',exact=True).is_visible())
+
+    def test_savings_and_rollback(self):
+        p=self.page
+        p.set_viewport_size(dict(width=360,height=740))
+        p.locator('#avatarGo').click()
+        p.keyboard.press('h')
+        ui=p.locator('dialog.al70')
+        ui.get_by_text('Mercado',exact=False).click()
+        ui.get_by_text('Banco Alba',exact=True).click()
+        self.assertEqual(p.evaluate("Horizons.saveReward(200)"),0)
+        ui.get_by_label('Cantidad',exact=True).fill('250')
+        ui.get_by_text('Depositar',exact=True).click()
+        self.assertEqual(p.evaluate("loadAdventure().bank.money"),250)
+        p.evaluate('window.realSave=persistAdventure;persistAdventure=()=>false')
+        ui.get_by_text('Retirar',exact=True).click()
+        self.assertEqual(p.evaluate("[advSave.bank.money,advSave.alba70.history.length]"),[250,1])
+        p.evaluate('persistAdventure=realSave')
+        ui.get_by_text('Retirar',exact=True).click()
+        self.assertEqual(p.evaluate('loadAdventure().bank.money'),150)
+        ui.get_by_text('Ahorro',exact=True).click()
+        ui.get_by_placeholder('Nombre de la meta').fill('Bici')
+        ui.get_by_label('Objetivo en monedas').fill('175')
+        ui.get_by_text('25 %',exact=True).click()
+        ui.get_by_text('Guardar meta',exact=True).click()
+        self.assertEqual(p.evaluate('[loadAdventure().alba70.goalName,Horizons.saveReward(40),Horizons.saveReward(100),Horizons.saveReward(100),advSave.bank.money]'),['Bici',10,15,0,175])
+        p.evaluate('advSave.bag.potion=12')
+        ui.get_by_text('Objetos',exact=True).click()
+        ui.get_by_label('Conservar por tipo').fill('7')
+        ui.get_by_text('Guardar en el banco').click()
+        self.assertEqual(p.evaluate('[loadAdventure().bag.potion,loadAdventure().bank.items.potion]'),[7,5])
+        ui.get_by_text('Historial',exact=True).click()
+        ui.get_by_text('Ahorro por victoria · 15 ₽',exact=False).wait_for()
+
+    def test_visible_ai(self):
+        result=self.page.evaluate("""() => {
+          const o={x:0,y:0,hunting:true},ok=()=>true
+          Horizons.sight(o,{x:5,y:0},ok,.2)
+          Horizons.sight(o,{x:5,y:1},ok,.2)
+          const lead=o.intercept.y
+          const hidden=Horizons.sight(o,{x:5,y:3},()=>false,.2)
+          const trail=o.trail70.y
+          const lost=Horizons.sight(o,{x:5,y:3},()=>false,2.4)
+          newGame([[1],[2,3]],76,0)
+          const a=cur(1),b=G.tm[1][1],d=cur(0)
+          a.t=['FIR'];b.t=['WAT'];d.t=['NOR']
+          const hit={t:'NOR',p:15,n:'Golpe',pp:9,a:100,e:{fx:[]}}
+          for(const m of [a,b]){m.mv=[hit];m.s.atk=40}
+          const plain=tactic(a,d,{...hit,t:'FIR'})
+          G.w={t:'rain'}
+          const wet=tactic(a,d,{...hit,t:'FIR'})
+          G.acts=new Proxy([],{get(){throw Error('Leyó una orden')}})
+          const first=rivalAction()
+          observedAttack(0,{...hit,n:'Agua',t:'WAT',p:90})
+          const second=rivalAction()
+          return [lead,hidden,trail,lost,wet<plain,first,second]
+        }""")
+        self.assertEqual(result,[2,True,1,False,True,{'m':0},{'s':1}])
+
+    def test_escape_keeps_wild_and_pursuers(self):
+        # Solo en esta prueba se observa el estado de la simulación tras pulsar HUIR.
+        p=self.page
+        source=Path(__file__).with_name('overworld.js').read_text()
+        probe="""window.fieldTest={makeWorld,residents,patrol,
+         start(kind){
+          for(let i=3;i<80;i++)for(const o of residents(i,1)){
+           if(o.water||o.nightOnly||!canWalk(o.ax,o.ay)||inTown(o.ax,o.ay))continue
+           if((o.nest?'nest':o.danger?'alpha':'wild')!==kind)continue
+           Object.assign(player,{x:o.ax,y:o.ay})
+           wander(0)
+           const chosen=localWild.find(a=>spawnKey(o)===spawnKey(a))
+           if(!chosen)continue
+           if(kind==='alpha'){chosen.hunting=true;chosen.alert=4;travelers.add(chosen)}
+           this.key=spawnKey(chosen);this.species=chosen.species
+           search(chosen)
+           return true
+          }
+          return false
+         },
+         count(){return localWild.filter(o=>spawnKey(o)===this.key&&o.species===this.species&&gap(o)<=2.75).length}
+        }
+        """
+        p.route('**/overworld.js',lambda r:r.fulfill(body=source.replace(' return {open,fit,',probe+' return {open,fit,'),content_type='text/javascript'))
+        p.locator('#avatarGo').click()
+        p.reload()
+        p.evaluate('()=>{CFG.reduceFlashes=true;CFG.tx=2;advSave=loadAdventure();tripMenu()}')
+        for kind in ['wild','alpha','nest']:
+            self.assertTrue(p.evaluate('kind=>fieldTest.start(kind)',kind),kind)
+            p.locator('#mn').get_by_text('HUIR',exact=True).click()
+            p.locator('.sum37-next').click()
+            p.locator('#valley.on').wait_for()
+            self.assertEqual(p.evaluate('fieldTest.count()'),1,kind)
+        self.assertTrue(p.evaluate("""()=>{
+         const w=fieldTest.makeWorld(true)
+         const all=Array.from({length:50},(_,i)=>fieldTest.residents(10+i,1)).flat()
+         const o=all.find(x=>!x.danger&&!x.nightOnly&&!x.water)
+         if(!o)throw Error('Sin residente en la zona')
+         w.place(o,1)
+         const key=o.ax+','+o.ay,p={x:o.x,y:o.y},players={1:p}
+         w.claim(1,{kind:'encounter',x:o.ax,y:o.ay},p,null,players)
+         if(w.place(o,1))return false
+         p.retreat={key,started:w.state.hidden[key].started}
+         w.tick(players)
+         if(!w.place(o,1)||Math.hypot(o.x-p.x,o.y-p.y)>=.2)throw Error(JSON.stringify([o.x,o.y,p,w.state.hidden,w.state.clocks]))
+         const pair=fieldTest.makeWorld(true),enemy=all.find(x=>x.danger&&!x.nightOnly&&!x.water)
+         if(!enemy)throw Error('Falta un alfa')
+         const id=enemy.ax+','+enemy.ay,cmd={kind:'encounter',x:enemy.ax,y:enemy.ay}
+         const pos={x:enemy.x,y:enemy.y},team={1:pos,2:{...pos}}
+         pair.state.hunts[id]={x:pos.x,y:pos.y,dir:1,seat:1,start:Date.now()-4000,toX:pos.x,toY:pos.y}
+         const arena={joinWild(){}}
+         if(pair.claim(1,cmd,pos,arena,team)!=='wait'||pair.claim(2,cmd,pos,arena,team)!=='pair')return false
+         pair.cancelPair(id)
+         pair.tick(team)
+         return !pair.state.hidden[id]&&pair.place(enemy,1)&&!enemy.hunting&&Math.hypot(enemy.x-pos.x,enemy.y-pos.y)<1
+        }"""))
 
     def test_formations_pc(self):
         p = self.page

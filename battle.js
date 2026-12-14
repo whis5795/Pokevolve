@@ -68,23 +68,42 @@ const cur=s=>G.tm[s][G.cur[s]],alive=s=>G.tm[s].some(m=>m.hp>0),spd=m=>m.s.spe*s
 const STRUG={n:'Forcejeo',p:50,a:0,t:'NOR',e:{fx:[],Q:1}};
 function newGame(teams,seed,me){G={s:seed,teams,tm:teams.map(t=>t.map(i=>{const m=mkMon(i);rs(m);return m})),cur:[0,0],acts:[null,null],ph:'act',need:[0,0],win:-1,me,f:[{sp:0},{sp:0}],w:null}}
 function calc(a,mv,d){const sp=SPE.includes(mv.t);let A=(sp?a.s.spa:a.s.atk)*stg(a,sp?'s':'a');if(!sp&&a.st=='brn')A/=2;const Df=(sp?d.s.spd:d.s.def)*stg(d,sp?'p':'d');const dm=Math.floor(Math.floor((a.lv?Math.floor(2*a.lv/5)+2:22)*mv.p*A/Df)/50)+2;
- const ha=heldEffect(a),hd=heldEffect(d),H=mv.e&&mv.e.H,e=mv.t==='GRO'&&hd.balloon&&!d.balloonGone?0:eff(mv.t,hd.iron?d.t.filter(t=>t!=='FLY'):d.t),cr=rnd()<(ha.crit?(H?1/3:1/8):a.foc?(H?1/3:1/4):H?1/8:1/16),r=.85+rnd()*.15,F=G.f[G.tm.findIndex(team=>team.includes(d))],w=G.w&&G.w.t,wm=w=='rain'?(mv.t=='WAT'?1.5:mv.t=='FIR'?.5:1):w=='sun'?(mv.t=='FIR'?1.5:mv.t=='WAT'?.5:1):1,sc=!cr&&F[sp?'ls':'rf']?.5:1;return{d:Math.max(e?1:0,Math.floor(dm*(a.t.includes(mv.t)?1.5:1)*e*r*(cr?2:1)*wm*sc*(ha.damage||1)*(ha.boost===mv.t?1.2:1)*(e>1?(ha.expert||1):1)*(sp?(ha.special||1):(ha.physical||1))*(ha.repeat?Math.min(2,1+.2*Math.max(0,(a.repeatCount||1)-1)):1)*(ha.punch&&/Puño|Puñetazo/.test(mv.n)?ha.punch:1)*(mv.n==="Restricción"?(ha.bind||1):1)*(hd.float&&mv.n==="Patada Baja"?.5:1))),e,cr}}
+ const ha=heldEffect(a),hd=heldEffect(d),H=mv.e&&mv.e.H,e=mv.t==='GRO'&&hd.balloon&&!d.balloonGone?0:eff(mv.t,hd.iron?d.t.filter(t=>t!=='FLY'):d.t),cr=rnd()<(ha.crit?(H?1/3:1/8):a.foc?(H?1/3:1/4):H?1/8:1/16),r=.85+rnd()*.15,F=G.f[G.tm.findIndex(team=>team.includes(d))],wm=weatherScale(mv.t),sc=!cr&&F[sp?'ls':'rf']?.5:1;return{d:Math.max(e?1:0,Math.floor(dm*(a.t.includes(mv.t)?1.5:1)*e*r*(cr?2:1)*wm*sc*(ha.damage||1)*(ha.boost===mv.t?1.2:1)*(e>1?(ha.expert||1):1)*(sp?(ha.special||1):(ha.physical||1))*(ha.repeat?Math.min(2,1+.2*Math.max(0,(a.repeatCount||1)-1)):1)*(ha.punch&&/Puño|Puñetazo/.test(mv.n)?ha.punch:1)*(mv.n==="Restricción"?(ha.bind||1):1)*(hd.float&&mv.n==="Patada Baja"?.5:1))),e,cr}}
 function moveAvailable(m,v){
  const h=heldEffect(m)
  return v.pp>0 && m.dis?.n!==v.n && !(h.vest&&!v.p&&!v.e.f) && !(h.choice&&m.choiceMove&&m.choiceMove!==v.n)
 }
 // Valoración basada en información visible, sin consultar las órdenes del otro bando.
+function weatherScale(t){
+ const weather=G.w?.t
+ if(weather==='sun')return t==='FIR'?1.5:t==='WAT'?.5:1
+ if(weather==='rain')return t==='WAT'?1.5:t==='FIR'?.5:1
+ return 1
+}
 function tactic(m,d,v){
- const effect=v.e||{},accuracy=Math.min(1,(v.a||100)/100),type=eff(v.t,d.t)
+ const effect=v.e||{},t=moveWeatherType(v),type=eff(t,d.t)
+ const accuracy=!v.a||v.n==='Trueno'&&G.w?.t==='rain'?1:Math.min(1,v.a/100*stA(m.b.c-d.b.x)*(heldEffect(m).accuracy||1))
+ if(effect.Z&&d.st!=='slp'||effect.Spit&&!m.stk)return 0
+ if(effect.Pro)return d.chg&&!m.pc?90:0
+ if(effect.LS||effect.RF){
+  const field=G.f[G.tm.findIndex(team=>team.includes(m))]
+  if(field?.[effect.LS?'ls':'rf'])return 0
+  const seen=G.observed?.[G.cur[0]]||[]
+  return seen.filter(x=>SPE.includes(x.t)===!!effect.LS).length>=2&&m.hp>.4*m.mhp?38:0
+ }
+ if(v.n==='Meteorobola'&&G.w)v={...v,t,p:100}
+ if(v.n==='Rayo Solar'&&G.w&&G.w.t!=='sun')v={...v,p:60}
  const sp=SPE.includes(v.t),attack=(sp?m.s.spa:m.s.atk)*stg(m,sp?'s':'a')
  const defense=(sp?d.s.spd:d.s.def)*stg(d,sp?'p':'d')
  let dmg=v.p?((2*(m.lv||50)/5+2)*v.p*attack/Math.max(1,defense)/50+2)*type*(m.t.includes(v.t)?1.5:1)*.925:0
+ const field=G.f[G.tm.findIndex(team=>team.includes(d))]
+ dmg*=weatherScale(t)*(field?.[sp?'ls':'rf']?.5:1)*(effect.M?3:effect.M2?2:effect.M3?3:1)
  if(!sp&&m.st==='brn')dmg*=.5
  if(effect.f||effect.O)dmg=type?Math.min(d.hp,m.lv||50):0
  if(v.p&&!type)return 0
  const fast=effect.V>0||spd(m)>=spd(d)
  let value=Math.min(dmg,d.hp)/d.mhp*100+(dmg>=d.hp?(fast?95:47):0)
- if(effect.K||effect.R)value*=.64
+ if(effect.K&&!(v.n==='Rayo Solar'&&G.w?.t==='sun')||effect.R)value*=.64
  if(effect.Q)value*=.87
  if(effect.D)value+=Math.min(12,(1-m.hp/m.mhp)*30)
  if(effect.Hp||effect.Rest)value+=m.hp/m.mhp<.42?(effect.Rest?25:47):m.hp/m.mhp<.65?13:0
@@ -104,21 +123,71 @@ function chooseAttack(m,d){
  })
  return best
 }
+// Memoria acotada a los movimientos ya anunciados de cada integrante de la aventura.
+function observedAttack(slot,v){
+ if(!G.observed||!v.p)return
+ const recent=G.observed[slot]??=[]
+ recent.push({t:moveWeatherType(v),n:v.n,p:v.p})
+ if(recent.length>5)recent.shift()
+}
+function threatAgainst(d,a){
+ const seen=G.observed[G.cur[0]]||[]
+ if(!seen.length)return {risk:10*Math.max(...d.t.map(t=>eff(t,a.t))),name:''}
+ let total=0,weight=0
+ for(const [i,v] of seen.entries()){
+  const w=(i+1)*Math.min(120,v.p)
+  total+=w*eff(v.t,a.t)
+  weight+=w
+ }
+ return {risk:24*total/weight,name:seen.at(-1).n}
+}
 function rivalAction(){
  const d=cur(0),m=cur(1)
- const rate=a=>{
-  const power=Math.max(0,...a.mv.filter(v=>moveAvailable(a,v)).map(v=>tactic(a,d,v)))
-  return power+12*a.hp/a.mhp-10*Math.max(...d.t.map(t=>eff(t,a.t)))
+ G.observed??=[]
+ const note=reason=>{
+  const log=G.analysis??=[]
+  if(log.length<24)log.push('Turno '+((G.turn||0)+1)+' · '+reason)
  }
- const candidates=G.tm[1].map((a,s)=>({a,s})).filter(r=>r.a.hp>0&&r.a!==m)
- const next=candidates.sort((a,b)=>rate(b.a)-rate(a.a))[0]
- if(G.ph==='rep')return {s:next?.s??G.tm[1].findIndex(a=>a.hp>0)}
+ function assess(a,s){
+  const danger=threatAgainst(d,a)
+  const spikes=G.f[1].sp
+  const cost=a!==m&&spikes&&!a.t.includes('FLY')&&!heldEffect(a).boots?
+   Math.max(1,Math.floor(a.mhp*[0,1/8,1/6,1/4][spikes])):0
+  const best={value:0,k:-1}
+  for(const [k,v] of a.mv.entries()){
+   if(!moveAvailable(a,v))continue
+   const value=tactic(a,d,v)
+   if(best.k<0||value>best.value)Object.assign(best,{value,k})
+  }
+  const hp=a.hp-cost
+  const score=hp<=0?-1000:best.value+12*hp/a.mhp-danger.risk-100*cost/a.mhp
+  return {s,a,danger,score,best,cost}
+ }
+ const next=G.tm[1].map((a,s)=>canBattleSwitch(1,s)?assess(a,s):null)
+  .filter(Boolean).sort((x,y)=>y.score-x.score)[0]
+ if(G.ph==='rep'){
+  if(next)note(next.a.n+' entra por su combinación de salud, resistencia y ataques disponibles.')
+  return {s:next?.s??G.tm[1].findIndex(a=>a.hp>0)}
+ }
+ const current=assess(m,G.cur[1])
+ const adapting=next&&current.danger.name&&current.danger.risk>=36&&next.danger.risk<=18
  if(G.switchDelay>0)G.switchDelay--
- else if(next&&!m.sub&&!m.trap&&rate(m)<9&&rate(next.a)>rate(m)+27){
+ else if(next&&!m.sub&&!m.trap&&!m.chg&&!m.rc&&next.cost<next.a.hp&&
+   (current.score<9||adapting&&current.best.value<85)&&next.score>current.score+27){
   G.switchDelay=3
+  note('Cambio a '+next.a.n+(adapting?' para resistir los ataques vistos, incluido '+current.danger.name+'.':' para mejorar el enfrentamiento.'))
   return {s:next.s}
  }
- return {m:chooseAttack(m,d)}
+ const k=chooseAttack(m,d),v=m.mv[k]
+ if(v&&!m.rc&&!m.chg){
+  const e=v.e,t=moveWeatherType(v)
+  const why=e.Hp||e.Rest?'recuperar PS':e.Pro?'protegerse del ataque en preparación':
+   e.LS||e.RF?'reducir el daño de ataques ya vistos':!v.p?'aprovechar un efecto de apoyo':
+   eff(t,d.t)>1?'aprovechar la ventaja de tipo':e.V>0?'atacar con prioridad':
+   weatherScale(t)>1?'aprovechar el clima':'buscar daño fiable'
+  note(m.n+' eligió '+v.n+' para '+why+'.')
+ }
+ return {m:k}
 }
 function resolve(){const st=[],A=G.acts,say=x=>st.push({k:'say',x}),me_=G.me;
  const snap=s=>({k:'sw',s,i:G.cur[s],hp:cur(s).hp,u:cur(s).st,x:G.sides?`Entra en combate ${cur(s).n}.`:s===me_?`¡Adelante, ${cur(s).n}!`:`El rival envía a ${cur(s).n}.`});
@@ -163,6 +232,7 @@ function resolve(){const st=[],A=G.acts,say=x=>st.push({k:'say',x}),me_=G.me;
    if(!me.chg&&me.dis&&mv.n==me.dis.n){say(`¡${mv.n} de ${me.n} está anulado!`);continue}
    if(mv!==STRUG&&!me.chg)mv.pp--;
    say(`¡${me.n} usó ${mv.n}!`);
+   if(s===0)observedAttack(G.cur[0],mv)
    if(mv.e.Met){const all=Object.values(MP).flat().filter(x=>!x.e.Met&&!x.e.Mim&&!x.e.Tr);mv=all[rnd()*all.length|0];say(`¡Metrónomo se convirtió en ${mv.n}!`)}
    const e=mv.e;if(!e.Pro&&!e.End)me.pc=0;
    if(e.K&&!me.chg&&!(mv.n=='Rayo Solar'&&G.w&&G.w.t=='sun')&&!(he.herb&&!me.herbUsed&&(me.herbUsed=true))){me.chg=mv;st.push({k:'anim',s,target:aim,t:mv.t,n:mv.n,p:mv.p,e,phase:'charge',self:true});say(`¡${me.n} se está preparando!`);continue}me.chg=null;me.lm=mv;

@@ -417,7 +417,7 @@ const interior=(()=>{
     <div><small>En el banco</small><strong id="saved62"></strong></div>
     <div><small>En el bolsillo</small><strong id="cash62"></strong></div>
    </div>
-   <div class="modes50"><button id="in62">Depositar</button><button id="out62">Retirar</button></div>
+   <div class="modes50"><button id="in62">Depositar</button><button id="out62">Retirar</button><button id="plan72">Mi cuenta</button></div>
    <div class="tools55"><input id="find55" type="search" placeholder="Buscar objeto" aria-label="Buscar objeto"><select id="category55" aria-label="Categoría"></select></div>
    <div class="list50" id="vault62" aria-label="Dinero y objetos"></div>
    <small class="safe62">Tus depósitos se conservan si te noquean.</small>`
@@ -506,13 +506,14 @@ const interior=(()=>{
       }
      }
     }else{advSave.money=pocket-delta;bank.money=saved+delta}
+    const account=Horizons.data(),history=account.history.slice()
+    Horizons.ledger((deposit?'Depósito':'Retiro')+' · '+(k?label(k)+' ×'+n:coins(n)))
     if(!persistAdventure()){
+     account.history=history
      Object.assign(advSave,rollback);Object.assign(bank,old)
      $('total50').textContent='No se pudo guardar. Operación cancelada.'
      return
     }
-    Horizons.ledger((deposit?'Depósito':'Retiro')+' · '+(k?label(k)+' ×'+n:coins(n)))
-    persistAdventure()
     closeOrder(false);render(true);refreshQuickItems()
     const next=[...list.querySelectorAll('button')].find(b=>b.dataset.asset===k&&!b.disabled)||$(deposit?'in62':'out62')
     next.focus({preventScroll:true})
@@ -523,6 +524,7 @@ const interior=(()=>{
    }
   }
   function switchMode(value){deposit=value;search.value='';category.value='all';render()}
+  $('plan72').onclick=()=>Horizons.open('bank').addEventListener('close',()=>render(true))
   $('in62').onclick=()=>switchMode(true);$('out62').onclick=()=>switchMode(false)
   search.oninput=category.onchange=()=>render()
   render()

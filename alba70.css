@@ -34,3 +34,10 @@ dialog.al70::backdrop{background:#031825a6;backdrop-filter:blur(4px)}
 .al70 .evening70{filter:brightness(.63) hue-rotate(-27deg)}
 .al70 .dpad70{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .al70 .dpad70 button{font-size:20px}
+.al70 .sum72{font-size:clamp(18px,5vw,25px);color:#ffe4aa;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.al70 .vista70 h3{overflow-wrap:anywhere}
+.al70 .tabs72,.al70 .quick72{display:flex;flex-wrap:wrap;gap:5px}
+.al70 :is(.tabs72,.quick72) button{flex:1 1 auto;padding:6px;font-size:13px}
+.al70 .tabs72 button[aria-pressed=true],.al70 .quick72 button[aria-pressed=true]{background:#ffdc91;color:#133644}
+.al70 .num72{display:grid;gap:5px;color:#c1e5e2;font:600 14px system-ui}
+.al70 .list72{display:grid;gap:4px}

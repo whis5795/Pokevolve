@@ -114,7 +114,11 @@ function createFirebaseParty(connector){
         if(c.block)blocked.add(users[c.target])
        }else if(c.op==='claim'&&world){if(c.kind==='encounter'&&arena.view(+seat))throw Error('Termina primero la actividad en curso.')
         ack.reward=world.claim(+seat,c,positions[seat],arena,positions);ack.granted=true}
-       else await arena.command(+seat,c)
+       else{
+        const field=c.op==='cancel'&&arena.view(+seat)?.fieldKey
+        await arena.command(+seat,c)
+        if(field)world?.cancelPair(field)
+       }
       }catch(e){ack.warning=e.message}
      }
      const updates={},live=[]
