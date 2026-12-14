@@ -2871,18 +2871,6 @@ function subpage(title,detail){
  return body
 }
 function openShop(){interior.enter('shop')}
-function openDex(){
- dex36Sync()
- const body=subpage('POKÉDEX',advSave.seenSpecies.length+' vistos · '+advSave.caughtSpecies.length+' capturados')
- body.className='dex44'
- for(const id of [...advSave.seenSpecies].sort((a,b)=>a-b)){
-  const [name,a,b]=D[id-1],card=actNode('article'),art=actNode('div','sp')
-  spr(art,id,false,1)
-  card.append(art,actNode('strong','',name),actNode('small','',[a,b].filter(Boolean).map(t=>TYPE_LABELS[t]||TN[t]||t).join(' · ')),actNode('small','',advSave.caughtSpecies.includes(id)?'Capturado':'Visto'))
-  body.append(card)
- }
-}
-
 applyAccessOptions()
 advSave=loadAdventure()
 function loadFeatures(source={}){

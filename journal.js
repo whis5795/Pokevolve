@@ -135,3 +135,88 @@ const AlbaJournal=(()=>{
  }
  return {load,open,visit,register,book,guide,level}
 })()
+
+// Las fichas se basan en avistamientos del jugador y en las reglas reales de evolución.
+function openDex(){
+ dex36Sync()
+ const ids=[...advSave.seenSpecies].sort((a,b)=>a-b)
+ const captured=new Set(advSave.caughtSpecies),areas=AlbaJournal.book().areas
+ const body=subpage('POKÉDEX','')
+ body.className='field68 catalog68'
+ const filters=actNode('div','filters68'),cards=actNode('div','dex44')
+ const detail=actNode('section','research68')
+ const search=actNode('input')
+ search.type='search';search.placeholder='Buscar por nombre'
+ search.setAttribute('aria-label',search.placeholder)
+ const types=id=>D[id-1].slice(1,3).filter(Boolean)
+ const typeName=key=>TYPE_LABELS[key]||TN[key]||key
+ const select=(label,options)=>{
+  const node=actNode('select')
+  node.setAttribute('aria-label',label)
+  node.add(new Option(label,''))
+  for(const [id,name] of options)node.add(new Option(name,id))
+  return node
+ }
+ const type=select('Todos los tipos',[...new Set(ids.flatMap(types))].map(k=>[k,typeName(k)]).sort((a,b)=>a[1].localeCompare(b[1],'es')))
+ const state=select('Todos los estados',[['caught','Capturados'],['seen','Sin capturar']])
+ const biome=select('Todos los biomas',trips.filter(t=>areas[t.id]?.seen.length).map(t=>[t.id,t.name]))
+ filters.append(search,type,state,biome)
+ const list=actNode('div','list68')
+ list.append(cards)
+ body.append(filters,detail,list)
+ let active
+ function showEntry(id){
+  active=id
+  for(const card of cards.children)card.setAttribute('aria-pressed',String(card.value===String(id)))
+  const seen=trips.filter(t=>areas[t.id]?.seen.includes(id))
+  const title=actNode('div','line68')
+  title.append(actNode('h3','',D[id-1][0]),actNode('small','',captured.has(id)?'✓ Capturado':'Visto'))
+  const labels=actNode('div','tags68')
+  for(const k of types(id))labels.append(actNode('span','',typeName(k)))
+  detail.replaceChildren(title,labels,actNode('h4','','Línea evolutiva'))
+  const prev=wildParents.get(id)
+  if(prev)detail.append(actNode('small','','Procede de '+evolutionName(prev)))
+  for(const [to,rule] of EVO_LINKS[id]||[]){
+   const need=typeof rule==='number'?'Nivel '+rule:STONE_DATA[rule]?.n||'Piedra'
+   detail.append(actNode('div','evo68','→ '+evolutionName(to)+' · '+need))
+  }
+  if(!EVO_LINKS[id]?.length)detail.append(actNode('small','','Sin más evoluciones'))
+  detail.append(actNode('h4','','Hábitats observados'))
+  for(const t of seen){
+   const here=areas[t.id].caught.includes(id)
+   detail.append(actButton(t.name+(here?' · Captura':' · Avistamiento')+' →',()=>AlbaJournal.open(t.id)))
+  }
+  if(!seen.length)detail.append(actNode('small','','Sin ubicación registrada. Los encuentros salvajes se anotan en el diario.'))
+  detail.append(actButton('Abrir diario de campo',()=>AlbaJournal.open()))
+ }
+ const clean=str=>str.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()
+ function render(){
+  const q=clean(search.value)
+  const matches=ids.filter(id=>clean(D[id-1][0]).includes(q)&&
+   (!type.value||types(id).includes(type.value))&&
+   (!state.value||captured.has(id)===(state.value==='caught'))&&
+   (!biome.value||areas[biome.value].seen.includes(id)))
+  $('details44').textContent=matches.length+' de '+ids.length+' especies vistas · '+captured.size+' capturadas en total'
+  cards.replaceChildren()
+  detail.hidden=!matches.length
+  if(!matches.length){
+   const clear=actButton('Quitar filtros',()=>{for(const el of filters.children)el.value='';render();search.focus()})
+   cards.append(actNode('p','','Sin coincidencias.'),clear)
+   return
+  }
+  for(const id of matches){
+   const card=actButton('',()=>{
+    showEntry(id)
+    if(matchMedia('(max-width:700px)').matches)detail.scrollIntoView({block:'nearest'})
+   })
+   card.value=id
+   const art=actNode('div','sp')
+   spr(art,id,false,1)
+   card.append(art,actNode('strong','',D[id-1][0]),actNode('small','',types(id).map(typeName).join(' · ')),actNode('small','',captured.has(id)?'✓ Capturado':'Visto'))
+   cards.append(card)
+  }
+  showEntry(matches.includes(active)?active:matches[0])
+ }
+ filters.addEventListener('input',render)
+ render()
+}
