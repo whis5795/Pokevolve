@@ -1613,10 +1613,10 @@ const valley=(()=>{
   const stack=$('notices54')
   stack.classList.toggle('below54',innerWidth<=innerHeight||room<135)
   stack.style.setProperty('--room54',clamp(room,0,440)+'px')
-  stack.style.setProperty('--below54',Math.ceil(Math.max(top.bottom,map.bottom)+9)+'px')
+  stack.style.setProperty('--below54',Math.ceil(Math.max(top.bottom,map.bottom,$('bikeLock').getBoundingClientRect().bottom)+9)+'px')
  }
  const headerObserver=new ResizeObserver(positionNotices)
- headerObserver.observe($('top45'));headerObserver.observe($('miniBtn'))
+ headerObserver.observe($('top45'));headerObserver.observe($('miniBtn'));headerObserver.observe($('bikeLock'))
  let viewportW=1,viewportH=1
  function fit(){
   const w=view.clientWidth,h=view.clientHeight
@@ -1890,7 +1890,7 @@ const valley=(()=>{
    $('hp47').style.setProperty('--hp',hp<=20?'#ff6257':hp<=50?'#fac960':'#66e8aa')
    set('value47',String(hp))
   }
-  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?AlbaCycle.caption()+' · Mapa':focus.name:nearNest?'Robar huevos · ¡Rápido!':treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.joinable?'Unirse 2 vs. 1 · ':near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
+  const target=focus?focus.kind==='chest'&&cleared(focus.key)?'Cofre vacío':focus.kind==='board'?'Abrir el Atlas':focus.name:nearNest?'Robar huevos · ¡Rápido!':treeTarget()?(cut?'Cortar árbol':'Requiere Corte'):near?(near.joinable?'Unirse 2 vs. 1 · ':near.guardian?'Guardián · ':'Combatir · ')+D[near.species-1][0]+' · Nv. '+near.lv:''
   const btn=$('use45')
   if(btn.title!==target||!btn.hasAttribute('aria-label')){btn.title=target;btn.setAttribute('aria-label',target||'Interactuar')}
   set('context46',target)
@@ -2009,6 +2009,12 @@ const valley=(()=>{
   advSave.visited??=[0];if(!advSave.visited.includes(0))advSave.visited.push(0)
   advSave.pins??=[]
   if(!advSave.ownsBike)advSave.bike=false
+  const bike=$('bike64'),lock=$('bikeLock'),item=STORY_ITEMS.bike
+  lock.hidden=!!advSave.ownsBike
+  const requirement='Tienda · Nv. '+item.level+' · '+item.price.toLocaleString('es-ES',{useGrouping:true})+' ₽'
+  lock.textContent=playerRank()<item.level?'Nv. '+item.level:'Tienda'
+  bike.title='Bicicleta (B)'+(lock.hidden?'':' · '+requirement)
+  bike.setAttribute('aria-label',lock.hidden?'Bicicleta':'Bicicleta bloqueada · '+requirement)
   $('bike64').setAttribute('aria-pressed',String(!!advSave.bike))
   refreshMoves();hud.classList.toggle("quiet55",!!CFG.hideMovement)
   poses.clear();reset();close();player=advSave.position=loadPosition(advSave.position)

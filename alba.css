@@ -265,3 +265,75 @@ dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
  #valley #atlas45 .panel45{display:block}
  #atlasSheet{display:block;margin-bottom:8px;max-width:46dvh}
 }
+/* El estudio usa el tamaño real de pantalla, independiente de la escala del combate. */
+#g:has(#s_avatar.on){transform:none!important;width:100%!important;height:100dvh!important}
+#g #s_avatar.on{--gap:clamp(6px,1.5vmin,16px);display:flex;flex-direction:column;gap:var(--gap);padding:var(--gap) max(var(--gap),calc((100vw - 1060px)/2));color:#e4f4ea;font:600 15px/1.35 system-ui;overflow:auto;touch-action:pan-y}
+#g #s_avatar .adv-head{min-height:0;padding:10px 16px;flex:none;border-radius:14px}
+#g #s_avatar h2{font:800 clamp(15px,2.6vmin,22px)/1.3 system-ui;letter-spacing:.6px}
+#g #s_avatar :is(small,.adv-step){font:600 13px/1.4 system-ui}
+#g #s_avatar .adv-step{padding:4px 10px;border-radius:8px}
+#g #s_avatar .avatar-workspace{display:grid;grid-template-columns:32% 1fr;gap:var(--gap);min-height:348px;flex:1}
+#g .avatar-stage,#g .avatar-editor{display:flex;flex-direction:column;gap:var(--gap);min-width:0;min-height:0;border:1px solid #54788a;border-radius:15px;background:#142f40;padding:var(--gap)}
+#g .avatar-scene{flex:1;position:relative;overflow:hidden;border:1px solid #83a7a2;border-radius:10px;background:repeating-linear-gradient(90deg,transparent 0 44px,#3e7a5b21 44px 48px),linear-gradient(#4d788a 0 60%,#83a478 60% 65%,#639276 65% 100%)}
+#g .avatar-stage[data-scene="1"] .avatar-scene{background:linear-gradient(#856b77 0 60%,#c79c78 60% 65%,#9b7877 65%)}
+#g .avatar-stage[data-scene="2"] .avatar-scene{background:linear-gradient(#224555 0 60%,#514f71 60% 65%,#35385b 65%)}
+#g .avatar-scene canvas{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#g .avatar-scene-tag{position:absolute;inset:auto 6px 6px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 9px;border-radius:6px;background:#102b3ddb;color:#faeed0}
+#g .avatar-scene-tag strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#g .avatar-scene-tag small{color:#cbe6d5}
+#g #s_avatar :is(.avatar-views,.avatar-mode,.avatar-tabs,.avatar-traits,.avatar-looks,.avatar-studio-footer,.avatar-stage-actions){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:6px;align-items:stretch;flex:none}
+#g #s_avatar .avatar-views{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+#g #s_avatar button{min-width:0;min-height:42px;padding:6px 4px;white-space:normal;overflow-wrap:anywhere;text-align:center;font:700 14px/1.2 system-ui;border-radius:9px;cursor:pointer}
+#g #s_avatar button:not(.adv-btn){border:1px solid #537687;background:#214456;color:#dbece6}
+#g #s_avatar button[aria-pressed=true]{background:#afe7c3;border:1px solid #c7f3d1;color:#123d40;box-shadow:inset 0 -3px #679f8a}
+#g #s_avatar button:disabled{opacity:.56;cursor:default}
+#g #s_avatar button:focus-visible,#g #s_avatar button:enabled:hover{outline:2px solid #ffe196;outline-offset:-2px}
+#g .avatar-editor-name{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+#g .avatar-editor-name input{width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid #8cb0a7;border-radius:8px;background:#eef1dc;color:#183a48;font:650 16px system-ui;user-select:text}
+#g #s_avatar #avatarOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));grid-auto-rows:max-content;align-content:start;flex:1;min-height:62px;overflow:auto;gap:8px;scrollbar-width:thin;touch-action:pan-y}
+#g #s_avatar .avatar-choice{display:grid;justify-items:center;align-content:center;gap:4px;min-height:58px}
+#g .avatar-choice canvas{width:42px;height:54px;image-rendering:pixelated}
+#g .avatar-card-swatch{width:42px;height:20px;border-radius:5px;border:1px solid #f2edce99;background:var(--swatch)}
+#g #s_avatar .avatar-looks{align-items:center}
+#g #s_avatar .avatar-looks span{color:#acd4cc;text-align:center}
+#g #s_avatar .avatar-studio-footer{grid-template-columns:repeat(4,minmax(0,1fr)) 1.5fr}
+@media(max-width:700px),(max-height:510px){
+ #g #s_avatar button{font-size:12px;min-height:36px;padding:4px 2px}
+ #g #s_avatar .adv-head{padding:6px 10px}
+ #g #s_avatar .adv-head small,#g #s_avatar .avatar-looks span{display:none}
+ #g #s_avatar .avatar-editor-name input{height:36px}
+ #g #s_avatar #avatarOptions{grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:5px}
+ #g #s_avatar .avatar-workspace{min-height:318px}
+ #g #s_avatar .avatar-looks{align-items:stretch}
+}
+@media(max-width:650px) and (orientation:portrait), (max-width:545px){
+ #g #s_avatar .avatar-workspace{grid-template-columns:1fr;grid-template-rows:clamp(134px,26dvh,255px) 1fr;min-height:calc(320px + clamp(134px,26dvh,255px))}
+ #g #s_avatar .avatar-stage{display:grid;grid-template-columns:1fr 44%;grid-template-rows:1fr auto}
+ #g .avatar-scene{grid-row:span 2}
+ #g #s_avatar .avatar-traits button{font-size:11px}
+ #g #s_avatar .avatar-studio-footer{grid-template-columns:1fr 1fr 1fr 1fr}
+ #g #s_avatar #avatarGo{grid-column:1/-1;grid-row:2}
+ #g #s_avatar .avatar-studio-footer button{font-size:12px}
+}
+@media(max-height:510px) and (min-width:546px){
+ #g #s_avatar .avatar-workspace{min-height:240px;grid-template-columns:26% 1fr}
+ #g #s_avatar .avatar-editor{display:grid;grid-template-columns:minmax(241px,1.15fr) 1fr;grid-template-rows:repeat(5,1fr)}
+ #g #s_avatar #avatarOptions{grid-row:1/6;grid-column:2}
+ #g #s_avatar .avatar-traits button{font-size:10px}
+ #g #s_avatar .avatar-looks{grid-column:1}
+}
+@media(max-width:375px){
+ #g #s_avatar .avatar-views button{font-size:11px}
+ #g #s_avatar .avatar-scene canvas{height:calc(100% - 22px);bottom:22px}
+ #g #s_avatar #avatarOptions{grid-template-columns:repeat(3,1fr)}
+ #g #s_avatar .avatar-studio-footer{grid-template-columns:.75fr 1fr 1fr .8fr}
+}
+@media(max-height:630px) and (orientation:portrait){
+ #g #s_avatar.on{--gap:4px}
+ #g #s_avatar .avatar-workspace{min-height:406px;grid-template-rows:124px 1fr}
+ #g #s_avatar .avatar-choice{min-height:42px}
+}
+#valley #bike64{position:relative}
+#valley #bikeLock{position:absolute;top:82%;right:-5px;border-radius:6px;white-space:nowrap;background:#ffe09a;color:#183447;padding:2px 5px;font:800 11px system-ui}
+#valley #bikeLock::before{content:"";display:inline-block;width:7px;height:6px;margin-right:3px;border-radius:2px;background:#183447;box-shadow:0 -3px 0 -1px #ffe09a,0 -4px 0 0 #183447}
+#valley #bike64:has(#bikeLock:not([hidden])) svg{opacity:.65}
