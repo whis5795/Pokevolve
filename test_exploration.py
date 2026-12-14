@@ -1,6 +1,11 @@
 """Pruebas locales de la aventura. Requieren Playwright y Chromium."""
 import shutil
+import tempfile
 import threading
+from pathlib import Path
+from unittest.mock import patch
+
+import arena
 import unittest
 
 import server
@@ -20,6 +25,11 @@ class QuietHandler(server.GameHandler):
 class ExplorationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        db = patch.object(arena, 'DB', Path(folder.name) / 'browser.db')
+        db.start()
+        cls.addClassCleanup(db.stop)
         http = server.ThreadingHTTPServer(('127.0.0.1', 0), QuietHandler)
         cls.addClassCleanup(http.server_close)
         cls.url = 'http://127.0.0.1:%d/' % http.server_port
@@ -124,6 +134,196 @@ class ExplorationTest(unittest.TestCase):
         p.get_by_label('Todos los tipos').select_option('WAT')
         self.assertIn('Squirtle', p.locator('.dex44').inner_text())
         self.assertIn('??? · Nivel 16', p.locator('.research68').inner_text())
+
+    def two_players(self):
+        host, guest = self.page, self.player('Valle')
+        guest.set_viewport_size(dict(width=360, height=740))
+        for page in (host, guest):
+            page.locator('#avatarGo').click()
+            page.locator('#multi46').click()
+        host.locator('#host46').click()
+        host.locator('#code46').wait_for()
+        code = host.locator('#code46').inner_text().split()[1]
+        guest.locator('#roomCode46').fill(code[:3].lower()+' - '+code[3:])
+        guest.locator('#join46').click()
+        guest.locator('#code46').wait_for()
+        host.locator('[data-mode=duel]').wait_for()
+        return host, guest
+
+    def test_ping_and_follow(self):
+        host, guest = self.two_players()
+        host.locator('#closeRoom46').click()
+        guest.get_by_text('Expedición', exact=True).click()
+        guest.locator('[data-signal=help]').click()
+        host.get_by_text('Valle · Necesito ayuda', exact=False).click()
+        host.get_by_text('Destino de Valle', exact=False).click()
+        guest.locator('.tabs69').get_by_text('Ajustes', exact=True).click()
+        guest.get_by_text('Pausar invitaciones', exact=False).click()
+        host.locator('#multi46').click()
+        host.get_by_text('Sin jugadores disponibles', exact=True).wait_for()
+
+    def test_cooperative_route(self):
+        host, guest = self.two_players()
+        host.evaluate('advSave.pins=[{x:0,y:0},{x:0,y:18}]')
+        for p in (host, guest):
+            p.get_by_text('Expedición', exact=True).click()
+        host.locator('#trailAction69').click()
+        guest.get_by_text('Unirme a la ruta', exact=True).click()
+        for p in (host, guest):
+            p.locator('#trailInfo69').filter(has_text='Parada 2/2').wait_for()
+        host.evaluate('advSave.position.y=18')
+        guest.locator('#trailInfo69').filter(has_text='1/2 cerca').wait_for()
+        guest.evaluate('advSave.position.y=18')
+        for p in (host, guest):
+            p.locator('#trailInfo69').filter(has_text='¡Ruta completada!').wait_for()
+        self.assertEqual(guest.evaluate('advSave.pins'), [])
+        self.assertEqual(host.evaluate('advSave.pins.length'), 2)
+
+    def test_duel_lost_reply(self):
+        host, guest = self.two_players()
+        levels = [p.evaluate('advSave.party[0].lv') for p in (host, guest)]
+        lost = []
+
+        def response_lost(route):
+            body = route.request.post_data_json
+            if body.get('cmd', {}).get('op') == 'move' and not lost:
+                self.assertTrue(route.fetch().ok)
+                lost.append(body['seq'])
+                route.abort()
+            else:
+                route.continue_()
+
+        host.route('**/party', response_lost)
+        host.locator('.level69').click()
+        host.get_by_text('Enviar invitación', exact=True).click()
+        for page in (host, guest):
+            page.get_by_text('Listo para luchar', exact=True).click()
+        for page in (host, guest):
+            page.locator('.moves63').wait_for()
+            self.assertEqual(page.locator('.meter63 b').all_inner_texts(), ['Squirtle · Nv. 50']*2)
+            page.locator('.moves63 button:enabled').first.click()
+        for page in (host, guest):
+            page.get_by_text('Turno 2', exact=True).wait_for()
+            self.assertEqual(page.locator('#note52').inner_text(), '')
+        self.assertEqual(len(lost), 1)
+        host.get_by_text('Abandonar combate', exact=True).click()
+        host.get_by_text('Confirmar abandono', exact=True).click()
+        for page in (host, guest):
+            page.get_by_text('Preparar revancha', exact=True).click()
+        self.assertEqual(levels, [p.evaluate('advSave.party[0].lv') for p in (host, guest)])
+
+    def test_transfer_and_protection(self):
+        host, guest = self.two_players()
+        host.evaluate('advSave.party[0].protected=true')
+        balances = [p.evaluate('advSave.money') for p in (host, guest)]
+        host.locator('[data-mode=trade]').click()
+        host.get_by_text('Enviar invitación', exact=True).click()
+        self.assertTrue(host.locator('.team63 button').first.is_disabled())
+        host.locator('.amounts63 input').last.fill('40')
+        host.get_by_text('Presentar oferta', exact=True).click()
+        guest.get_by_text('Solo recibir', exact=True).click()
+        for page in (host, guest):
+            page.get_by_text('Confirmar transferencia', exact=True).click()
+        for page, value in zip((host, guest), (balances[0]-40, balances[1]+40)):
+            page.get_by_text('Transferencia completada.', exact=True).wait_for()
+            page.wait_for_function('() => !advSave.pending52')
+            self.assertEqual(page.evaluate('advSave.money'), value)
+            self.assertEqual(page.evaluate('JSON.parse(localStorage.getItem(adventureStorageKey())).money'), value)
+
+    def test_firebase_arena_offline(self):
+        result = self.page.evaluate("""async () => {
+            const users={1:'a',2:'b'}, positions={2:{quiet:true}}
+            const a=firebaseArena(users,{random:()=>crypto.randomUUID()},positions)
+            const request={op:'invite',mode:'duel',peers:[2],balanced:true}
+            let blocked=false
+            try{await a.command(1,request)}catch(e){blocked=e.message.includes('pausado')}
+            positions[2].quiet=false
+            await a.command(1,request)
+            const uid=a.view(1).uid, pick={id:1,lv:7,moves:['Placaje']}
+            for(const i of [1,2])await a.command(i,{op:'ready',uid,pick:{...pick,reserve:[pick]}})
+            const view=a.view(1)
+            const levels=[view.team[0].lv,view.team[0].reserves[0].lv,pick.lv]
+            const hidden=!('reserves' in view.team[1])
+            for(const i of [1,2])await a.command(i,{op:'move',uid,move:'Placaje',turn:1,target:'J'+(3-i)})
+            const turn=a.view(1).turn
+            users[2]='next'
+            await a.maintain()
+            return [blocked,levels,hidden,turn,a.view(1).phase,a.view(2)]
+        }""")
+        self.assertEqual(result, [True, [50, 50, 7], True, 2, 'end', None])
+
+    def test_firebase_host_and_reconnect(self):
+        # Adaptador de memoria para eventos y transacciones. No evalúa las reglas de Firebase.
+        result = self.page.evaluate("""async ()=>{
+         const data={'.info':{connected:true,serverTimeOffset:1500}}, hooks=new Set(), cleanups={}
+         const value=path=>path.split('/').reduce((o,k)=>o?.[k],data)??null
+         const snap=path=>({val:()=>structuredClone(value(path)),exists:()=>value(path)!=null})
+         const write=(path,val)=>{
+           const ks=path.split('/'),key=ks.pop()
+           const parent=ks.reduce((o,k)=>o[k]??={},data)
+           if(val==null)delete parent[key];else parent[key]=structuredClone(val)
+         }
+         const notify=paths=>{for(const h of [...hooks])if(paths.some(p=>p===h.r||p.startsWith(h.r+'/')||h.r.startsWith(p+'/')))h.fn(snap(h.r))}
+         const tick=()=>new Promise(resolve=>setTimeout(resolve,100))
+         function client(uid){
+          const db={
+           ref:(_,p)=>p,get:async r=>snap(r),
+           async set(r,v){
+            if(/players.[1-6]$/.test(r)&&value(r)?.uid&&value(r).uid!==uid)throw Error('permission')
+            write(r,v);notify([r])
+           },
+           async remove(r){return db.set(r,null)},
+           async update(r,o){
+            const paths=Object.keys(o).map(k=>r+'/'+k)
+            for(const [k,v] of Object.entries(o))write(r+'/'+k,v)
+            notify(paths)
+           },
+           onValue(r,fn){const h={r,fn,uid};hooks.add(h);fn(snap(r));return ()=>hooks.delete(h)},
+           async runTransaction(r,fn){
+            const value2=fn(value(r))
+            if(value2===undefined)return {committed:false}
+            await db.set(r,value2);return {committed:true}
+           },
+           onDisconnect(r){return {
+            async update(o){cleanups[uid]=()=>db.update(r,o)},
+            async cancel(){delete cleanups[uid]},
+            async remove(){}
+           }}
+          }
+          const mock={db,ref:p=>'pokevolve/'+p,uid,database:{},deals:{random:()=>crypto.randomUUID()}}
+          const party=createFirebaseParty(async()=>mock)
+          const data={name:uid,position:{x:0,y:0},look:{},world:{tick(){},receive(){},clock(){},state:{}}}
+          return async(action,cmd,code)=>{
+           if(action==='join')delete data.token
+           const res=await party.request({...data,action,cmd,code:code||data.code})
+           if(res){data.token=res.token;data.code=res.code}
+           return res
+          }
+         }
+         const a=client('a'),b=client('b')
+         const {code}=await a('create')
+         const j=await b('join',null,code)
+         await tick()
+         const initial=await a('sync')
+         const duel=await a('sync',{op:'invite',peers:[2],mode:'duel',balanced:true})
+         const uid=duel.game.uid,pick={id:1,lv:4,moves:['Placaje']}
+         await a('sync',{op:'ready',uid,pick})
+         const battle=await b('sync',{op:'ready',uid,pick})
+         await a('leave');await tick()
+         const migrated=await b('sync')
+         const c=client('c')
+         const third=await c('join',null,code);await tick()
+         for(const h of [...hooks])if(h.uid==='c'&&h.r==='.info/connected')h.fn({val:()=>false})
+         await cleanups.c()
+         let retry=false
+         try{await c('sync')}catch(e){retry=!!e.rejoin}
+         await c('leave')
+         const joined=await c('join',null,code);await tick()
+         const last=await b('sync')
+         await c('leave');await b('leave')
+         return [j.id,initial.peers.length,duel.game.phase,battle.game.team.map(t=>t.lv),battle.game.leftMs>110000&&battle.game.leftMs<=120000,migrated.host,migrated.changed,migrated.game,third.id,retry,joined.id,last.peers.length,hooks.size]
+        }""")
+        self.assertEqual(result, [2, 1, 'invite', [50, 50], True, True, True, None, 1, True, 1, 1, 0])
 
     def test_local_group(self):
         host = self.page

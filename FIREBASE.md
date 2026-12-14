@@ -4,7 +4,13 @@ La configuración web de pokevolve-80ebb está en firebase-config.js. Puedes con
 
 1. En Firebase Console selecciona el proyecto pokevolve-80ebb. En Authentication, abre Método de acceso y habilita Anónimo. Guarda el cambio.
 2. En Realtime Database selecciona la base de pokevolve-80ebb. Abre Reglas y publica el contenido de database.rules.json. Si ya tienes otras aplicaciones en esa base, conserva sus reglas y combina la rama pokevolve. Comprueba que la raíz no conceda permisos públicos. Los permisos más amplios de un antecesor tienen prioridad.
-3. Publica los archivos web de la versión 65 en el mismo dominio que usabas antes. Con la página abierta en dos dispositivos, entra en el valle y pulsa Multijugador. Crea la sala en uno y escribe el código en el otro.
+3. Publica los archivos web de la versión 69 en el mismo dominio que usabas antes. Con la página abierta en dos dispositivos, entra en el valle y pulsa Multijugador. Crea la sala en uno y escribe el código en el otro.
+
+## Comprobación de la v69
+
+En dos perfiles distintos, crea una sala, entra con el código y comprueba que ambos muestran 2/6. Prueba una señal de ayuda y una ruta de dos paradas en Expedición. Activa el nivel 50 en un duelo y verifica los niveles originales al volver. Por último, sal de la sala como anfitrión y comprueba que el otro jugador conserva el código.
+
+La v69 utiliza los mismos permisos de Realtime Database. El navegador intenta volver una vez a una sala disponible tras un corte durante la exploración. Si el anfitrión cambia, se pierde la ruta activa. No se reenvían automáticamente confirmaciones de intercambio ni órdenes de combate después de cambiar de sesión.
 
 ## Durante la partida
 

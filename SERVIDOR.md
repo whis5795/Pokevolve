@@ -31,3 +31,10 @@ Mantén una sola instancia. Reiniciar cierra las salas. El volumen receipts cons
 ## Firebase
 
 Esta versión no accede a Firestore ni a Realtime Database. Puedes dejar ambos servicios desactivados. Firebase Hosting sin backend sirve los archivos estáticos. Para el multijugador usa la dirección del servidor anterior. Consulta LEEME.txt si prefieres ejecutarlo directamente con Python y Node.js.
+
+
+## Comprobar el multijugador local
+
+Ejecuta `python -m unittest -v test_arena test_exploration` con Node.js, Chromium y Playwright para Python instalados. Las pruebas crean salas y recibos temporales. La simulación de Firebase usa memoria local y no comprueba los permisos ni las cuotas de un proyecto real.
+
+El cliente reintenta las consultas de sincronización interrumpidas hasta tres veces. Cada consulta lleva un número de secuencia asociado a la sesión. Si se pierde una respuesta, el servidor devuelve el estado actual sin ejecutar otra vez la misma acción. La sala admite seis jugadores y libera una plaza tras 45 segundos de inactividad. Las rutas cooperativas y las señales funcionan también con el servidor local.

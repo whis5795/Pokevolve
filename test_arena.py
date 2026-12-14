@@ -80,6 +80,64 @@ class RoomTest(unittest.TestCase):
         self.assertTrue(all(f['active'] for f in game['team']))
         self.assertIn('J1',game['log'][0])
 
+    def test_room_capacity_and_host(self):
+        join = dict(action='join', code=self.code[:3].lower()+' - '+self.code[3:],
+                    position=dict(x=0, y=1))
+        for seat in (5, 6):
+            self.assertEqual(server.sync_room(join)['id'], seat)
+        with self.assertRaisesRegex(ValueError, 'seis'):
+            server.sync_room(join)
+        original = server.sync_room(dict(self.clients[1], action='sync'))['peers'][0]
+        self.assertNotIn('token', original)
+        server.sync_room(dict(self.clients[0], action='leave'))
+        new = server.sync_room(join)
+        self.assertEqual((new['id'], new['hostId']), (1, 2))
+        current = server.sync_room(dict(self.clients[1], action='sync'))
+        self.assertTrue(current['host'])
+        self.assertNotEqual(original['session'], current['peers'][-1]['session'])
+
+    def test_retry_and_sprite_cache(self):
+        packet = dict(self.clients[0], action='sync', seq=1, sprite='A',
+                      cmd=dict(op='invite', mode='duel', peers=[2]))
+        first = server.sync_room(packet)
+        second = server.sync_room(packet)
+        self.assertEqual(first['game']['uid'], second['game']['uid'])
+        self.assertFalse(second['warning'])
+        read = dict(self.clients[1], action='sync')
+        peer = server.sync_room(read)['peers'][0]
+        read['known'] = {'1': peer['revision']}
+        self.assertNotIn('sprite', server.sync_room(read)['peers'][0])
+        server.sync_room(dict(packet, seq=2, cmd={}, sprite='B'))
+        server.sync_room(packet)
+        self.assertEqual(server.sync_room(read)['peers'][0]['sprite'], 'B')
+
+    def test_signals_and_quiet_mode(self):
+        pos = dict(x=1, y=0, quiet=True, ping=dict(kind='help', n=4, x=1, y=0))
+        update = dict(self.clients[1], action='sync', position=pos)
+        server.sync_room(update)
+        invite = dict(self.clients[0], action='sync', cmd=dict(op='invite', mode='duel', peers=[2]))
+        reply = server.sync_room(invite)
+        self.assertIn('pausado', reply['warning'])
+        self.assertIsNone(reply['game'])
+        self.assertEqual(reply['peers'][0]['ping'], pos['ping'])
+        pos['ping']['x'] = 30000
+        server.sync_room(update)
+        self.assertIsNone(server.sync_room(invite)['peers'][0]['ping'])
+
+    def test_balanced_pair_and_timeout(self):
+        self.uid = self.send(1, 'invite', mode='pair', peers=[3, 2, 4], balanced=True)['uid']
+        for i in range(1, 5):
+            reserve = dict(id=2, lv=75, moves=['Placaje'])
+            self.send(i, 'ready', pick=dict(id=1, lv=i, moves=['Placaje'], reserve=[reserve]))
+        game = self.send(1)
+        self.assertEqual([f['seat'] for f in game['team']], [1, 3, 2, 4])
+        self.assertTrue(all(f['lv'] == 50 for f in game['team']))
+        self.assertEqual(game['team'][0]['reserves'][0]['lv'], 50)
+        self.assertEqual(reserve['lv'], 75)
+        self.assertTrue(0 < game['leftMs'] <= 120000)
+        arena.games[self.code, 1]['until'] = 0
+        self.assertEqual(self.send(2)['phase'], 'end')
+
     def test_modes(self):
         mon = dict(id=1,lv=10,moves=['Placaje'])
         for mode in ['duel','pair','wild1','wild2']:

@@ -1,8 +1,19 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V68
+POKÉMON EVOLVED · VALLE DE ALBA · V69
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, journal.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
+
+NOVEDADES DE LA V69 · MULTIJUGADOR
+Entra en Multijugador y copia el código de sala. Se admiten minúsculas, espacios y guiones al pegarlo. En Actividades elige entrenador, aliado y rivales por nombre. En Ajustes puedes pausar invitaciones y silenciar señales durante la sesión.
+
+En Expedición, pulsa el nombre de un compañero para centrar el Atlas o pulsa Seguir para ver la dirección y la distancia. Toca la brújula para dejar de seguirlo. Las señales rápidas duran 30 segundos. Toca el aviso para seguir el punto desde el que se envió. Destino del grupo comparte tu primera marca del Atlas.
+
+Para crear una ruta, el anfitrión coloca de una a ocho marcas en el Atlas y pulsa Iniciar ruta con mis marcas en Expedición. Las paradas se recorren en el orden de la lista, empezando por la marca 1. El grupo ve solo la parada actual, indicada con un rombo dorado. Los demás pueden pulsar Unirme a la ruta. La siguiente parada aparece cuando todos los inscritos, al menos dos, están a cuatro casillas o menos. Si el anfitrión sale, se cierra la ruta. Cada jugador conserva sus marcas personales.
+
+En duelos y equipos puedes activar el nivel 50. El ajuste afecta a los participantes y sus reservas solo durante el combate. Consulta el temporizador y los indicadores de preparación. Para abandonar el combate, confirma en cuatro segundos. Preparar revancha vuelve a seleccionar a los mismos jugadores y la regla de nivel. Espera a que vuelvan y envía una nueva invitación.
+
+En los intercambios, los miembros protegidos del equipo aparecen bloqueados. Revisa lo que das, lo que recibes y el saldo final antes de confirmar.
 
 NOVEDADES DE LA V68
 Abre el Diario desde el menú de pausa o con J. La guía de Primeros pasos aparece al crear una aventura. Puedes activarla u ocultarla en el Diario hasta cobrar la primera recompensa. Escape vuelve al valle.
@@ -101,7 +112,7 @@ En Multijugador abre Amigos. Cuando compartáis sala, pulsa Agregar junto al nom
 Durante la exploración, las invitaciones aparecen sobre el mapa. Aceptar abre la selección de equipo u oferta. Los combates muestran el escenario del bioma, los PS, el clima y el registro de turnos.
 
 ACTIVIDADES ENTRE AMIGOS
-Abre Multijugador dentro de la sala y elige una actividad y los números de jugador. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir o perder la conexión cancela una actividad sin terminar.
+Abre Multijugador dentro de la sala y elige una actividad y los jugadores por nombre. El botón con contorno dorado indica una actividad pendiente. Cada turno o fase de invitación tiene dos minutos de espera. Salir de la sala o perder la conexión de forma definitiva cancela las actividades sin terminar.
 
 Intercambiar o regalar. Cada participante ofrece monedas, un tipo de objeto con su cantidad y hasta un Pokémon del equipo con su objeto equipado. Puedes combinar las tres cosas. Para recibir un regalo pulsa Solo recibir. Puedes buscar en la mochila y tocar de nuevo una selección para quitarla. Revisa las dos ofertas antes de confirmar. Ambos deben confirmar y conservar espacio en la mochila y al menos un Pokémon consciente en un equipo de hasta seis.
 Usa una sola pestaña por partida. Las partidas se guardan en el navegador y pueden modificarse, así que juega con amigos de confianza. Firebase conserva las confirmaciones. Si se corta la conexión al confirmar, vuelve a abrir la misma partida en el mismo navegador para recuperar el resultado.
