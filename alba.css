@@ -337,3 +337,38 @@ dialog.alba57::backdrop{background:#031b2ad1;backdrop-filter:blur(5px)}
 #valley #bikeLock{position:absolute;top:82%;right:-5px;border-radius:6px;white-space:nowrap;background:#ffe09a;color:#183447;padding:2px 5px;font:800 11px system-ui}
 #valley #bikeLock::before{content:"";display:inline-block;width:7px;height:6px;margin-right:3px;border-radius:2px;background:#183447;box-shadow:0 -3px 0 -1px #ffe09a,0 -4px 0 0 #183447}
 #valley #bike64:has(#bikeLock:not([hidden])) svg{opacity:.65}
+/* Diario y controles de campo */
+#valley #pauseCard58 nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#valley #pauseCard58 nav button{font-size:clamp(11px,3vw,14px);padding:5px 1px;min-height:60px}
+#valley #notices54 #quest68{pointer-events:auto;padding:7px 12px;min-height:36px;background:#143746f5;color:#ffe5a3;border:1px solid #e5bd74;border-radius:12px;font:700 13px/1.25 system-ui}
+#valley #notices54:has(:is(#alarm47,#hint45,#cast63):not([hidden])) #quest68,#valley:has(.veil45:not([hidden])) #quest68{display:none}
+#valley #highlight68,#expedition .field68 :is(input,select){font:600 15px system-ui;min-height:42px;min-width:0;width:100%;padding:7px 10px;color:#ecf8e3;background:#193e4b;border:1px solid #658b8b;border-radius:9px;user-select:text}
+#valley #highlight68{flex:none;min-height:36px;font-size:13px}
+#expedition{touch-action:pan-y}
+#expedition #page44 nav{justify-content:space-between}
+#expedition #page44 nav button{flex:0 0 auto}
+#expedition #pageTitle{margin:0}
+#expedition #details44{margin:12px 0 18px;color:#b6d8d3;font-size:14px}
+#expedition .field68{display:grid;gap:16px;grid-template-columns:1fr 1fr;align-items:start;line-height:1.4}
+#expedition .field68 h3{color:#ffe1a2;font-size:19px}
+#expedition .field68 small{color:#b2d4d1}
+#expedition .field68 .line68{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#expedition .line68 button{font-size:13px;min-height:36px;padding:6px 12px}
+#expedition :is(.missions68,.research68){display:grid;gap:12px;min-width:0}
+#expedition :is(.entry68,.research68){border:1px solid #385d65;border-radius:14px;background:#143440;padding:16px}
+#expedition .entry68 .line68{margin-bottom:10px}
+#expedition .entry68 .line68 small{white-space:nowrap;color:#ffda8b}
+#expedition .task68{display:flex;gap:9px;align-items:baseline;padding:5px 0;color:#e8f2e9;font-size:15px}
+#expedition .task68 small{margin-left:auto}
+#expedition .task68.done68{color:#9ae3bb}
+#expedition .research68 .entry68{padding:12px 0 0;border:0}
+#expedition .research68 progress{margin:5px 0 10px}
+#expedition .research68 h4{margin-top:16px}
+#expedition .tags68{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#expedition .tags68 span{background:#23535a;padding:4px 9px;border-radius:6px;font-size:14px}
+#expedition .field68 button.claim68{width:100%;margin-top:12px;background:#ffda92;color:#153543}
+@media(max-width:700px){
+ #expedition .field68{grid-template-columns:1fr}
+ #expedition #pageTitle{font-size:11px}
+ #expedition :is(.entry68,.research68){padding:12px}
+}

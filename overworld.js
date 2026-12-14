@@ -1880,6 +1880,11 @@ const valley=(()=>{
   focus=siteAt(player.x,player.y)
   const t=region(),town=inTown(player.x,player.y)
   const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text}
+  if(!town){
+   const first=!AlbaJournal.book().areas[t.id]
+   AlbaJournal.visit(t.id)
+   if(first){AlbaJournal.guide();dirty=true}
+  }
   const place=zoneName(round(player.x),round(player.y))||t.name
   arrival(place,town?'#ffdeb3':colors[trips.indexOf(t)][2])
   set('region45',place)
@@ -1941,6 +1946,7 @@ const valley=(()=>{
    }
    const traveled=dist(player.x-oldX,player.y-oldY)
    if(traveled){
+    if(!inTown(player.x,player.y))AlbaJournal.visit(region().id,traveled)
     advSave.stepsToLoot-=traveled
     if(advSave.stepsToLoot<=1e-7)trailLoot(region())
    }
@@ -2021,7 +2027,7 @@ const valley=(()=>{
   regrow()
   yaw=Number.isFinite(player.yaw)?player.yaw:(2-player.dir)*Math.PI/2
   show('valley');fit();wander(0);controls();prev=performance.now();lastRadar=-1;updateRadar(prev)
-  draw(prev);persistAdventure()
+  AlbaJournal.guide();draw(prev);persistAdventure()
   cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)
  }
  function close(){
@@ -2546,6 +2552,7 @@ const valley=(()=>{
   if(k==='Escape'){e.preventDefault();if(!e.repeat){if(modal===$('travel49'))cancelTravel();else if(modal)close();else pause()}return}
   if(k==='x'&&!['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)){if(modal===$('travel49'))cancelTravel();else cancelAction();return}
   if(modal)return
+  if(k==='j'&&!e.repeat){AlbaJournal.open();return}
   if(k==='b'||k==='m'||k==='f'&&fishingSpot()){
    e.preventDefault()
    if(!e.repeat){if(k==='b')toggleBike();else if(k==='m')openAtlas(true);else startFishing()}
@@ -2578,13 +2585,14 @@ const valley=(()=>{
   if(rim(x,y))return noise(x,y,30,49)>.58?'#ffeaca':'#996d56'
   if(inside(x,y))return '#f5c76f'
   const i=biome(x,y)
+  if(highlighted&&trips[i].id!==highlighted)return '#203d4a'
   if(wet(x,y,i))return i===14?'#266697':'#38adc1'
   if(abs(x)<2||abs(y)<2)return '#ffe4a1'
   return colors[i][noise(x,y,32,1)>.61?1:0]
  }
  function mapRaster(){
   const n=level===2?256:level===0?512:320,step=spans[level]/n
-  const key=[mx,my,level].join()
+  const key=[mx,my,level,highlighted].join()
   if(maps.has(key))return maps.get(key)
   const el=canvas(n,n),g=el.getContext('2d')
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -2607,7 +2615,7 @@ const valley=(()=>{
   mx=clamp(round(mx),-lim,lim);my=clamp(round(my),-lim,lim)
   const px=x=>round(320+(x-mx)*s),py=y=>round(320+(y-my)*s)
   const secretView=span<=64&&unmapped.some(o=>abs(mx-o.x)<span/2+16&&abs(my-o.y)<span/2+16)
-  if(span<=64&&!secretView){
+  if(span<=64&&!secretView&&!highlighted){
    scene(ac,mx,my,s/T,0,true)
    for(const o of visibleSites)if(abs(o.x-mx)<span/2&&abs(o.y-my)<span/2&&o.kind!=='chest')mapLabel(px(o.x),py(o.y+(o.kind==='bank'?1.6:o.kind==='board'?-2.6:-5.1)),o.name)
    if(abs(mx)<span/2+12&&abs(my)<span/2+12){
@@ -2704,11 +2712,22 @@ const valley=(()=>{
   const a=Math.atan2(x,-y)-(CFG.firstPerson?yaw:0)
   $('guide64').textContent=(d<2?'✓':['↑','↗','→','↘','↓','↙','←','↖'][(round(a*4/Math.PI)+8)%8])+' '+round(d)
  }
- function openAtlas(local=false){
+ let highlighted=''
+ const filter=$('highlight68')
+ filter.add(new Option('Todos los biomas',''))
+ for(const t of trips)filter.add(new Option(t.name,t.id))
+ filter.onchange=()=>{highlighted=filter.value;paintMap()}
+ function openAtlas(local=false,id=''){
+  highlighted=filter.value=id
+  if(!AlbaJournal.book().atlas){
+   AlbaJournal.book().atlas=true
+   AlbaJournal.guide()
+  }
   popup('atlas45');placing=false;mapTools()
   $('legend45').replaceChildren(...trips.map((t,i)=>{
    const node=document.createElement('span'),key=document.createElement('i')
-   key.style.background=colors[i][0];node.append(key,t.name);return node
+   const record=AlbaJournal.book().areas[t.id]
+   key.style.background=colors[i][0];node.append(key,t.name,record?' · '+AlbaJournal.level(record)+'/4':'');return node
   }))
   for(const [name,color] of [['Pueblos','#ffe589']]){
    const node=document.createElement('span'),key=document.createElement('i')
@@ -2746,5 +2765,5 @@ const valley=(()=>{
  }
  atlas.onpointercancel=()=>grab=null
  window.valleyAudio=soundState
- return {open,message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
+ return {open,highlight:id=>openAtlas(false,id),message,editLayout,angleControls,setFirst,setFov,setMovement,setZoom,setCoordinates,soundState}
 })()
