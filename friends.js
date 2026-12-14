@@ -517,7 +517,8 @@ const Friends=(()=>{
    }
    node(root,'small',notice).id='note52'
   }
-  return {paint,clear,locked,update,refresh}
+  const state=()=>game?.phase==='battle'?'battle':game?'busy':!api.available()?'menu':'field'
+  return {paint,clear,locked,update,refresh,state,ping:()=>null,quiet:()=>false}
  }
  return {create,recover}
 })()

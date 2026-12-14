@@ -2295,6 +2295,8 @@ const valley=(()=>{
    })
   }
  })
+ let sequence=0,sentSprite=null,latency=0,retries=0
+ const cloud=()=>!!window.POKE_FIREBASE?.databaseURL
  let queued=null
  let membership=null,visitors=[],timer=null,epoch=0,pending=false
  const room=$('room46')
@@ -2307,6 +2309,8 @@ const valley=(()=>{
  }
  function leave(){
   const old=membership
+  retries=0;latency=0;sentSprite=null
+  connecting(false)
   sampleRoom();roomSample=0;AlbaCycle.setRoom(null)
   if(shared){shared=null;soloNests=makeWorld(true,true);invalidateRoom()}
   claimPending=false;waitingWild=null;encounterKey=''
@@ -2319,17 +2323,24 @@ const valley=(()=>{
    visitors=peers.map(p=>{
     const av=defaultAvatar()
     for(const o of OPTIONS)if(Number.isInteger(p.look[o.k])&&o.names[p.look[o.k]]!==undefined)av[o.k]=p.look[o.k]
-    const prev=visitors.find(v=>v.id===p.id)
+    const prev=visitors.find(v=>v.id===p.id&&v.session===p.session&&v.account===p.account)
+   if(p.sprite===undefined&&prev&&p.revision===prev.revision)p.sprite=prev.sprite
     av.name=typeof p.name==='string'?p.name.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,12):''
     if(typeof p.sprite==='string'&&p.sprite&&getPixelSprite(p.sprite)){
      av.customSprite=p.sprite;av.customActive=true
     }
-    const samples=p.samples||[{x:prev?.x??p.x,y:prev?.y??p.y,t:now-280},{x:p.x,y:p.y,t:now}]
+    const samples=p.samples||[]
+   if(!p.samples){
+    const smooth=prev&&dist(p.x-prev.x,p.y-prev.y)<8&&now-prev.samples.at(-1).t<900
+    if(smooth)samples.push(prev.samples.at(-1))
+    samples.push({x:p.x,y:p.y,t:now})
+   }
     return {...p,samples,name:av.name||'J'+p.id,k:'peer',avatar:av}
    })
  }
  function locationPacket(){
-  return {x:player.x,y:player.y,dir:player.dir,heading:heading(player),
+  return {x:round(player.x*100)/100,y:round(player.y*100)/100,dir:player.dir,heading:round(heading(player)*1000)/1000,
+   level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),
    bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
  }
  let nextPacket=0
@@ -2339,7 +2350,9 @@ const valley=(()=>{
   for(const o of OPTIONS)look[o.k]=advSave.avatar[o.k]
   const avatar=advSave.avatar
   const sprite=avatar.customActive!==false?avatar.customSprite||'':''
-  const data={...session,action,look,sprite,name:avatar.name.slice(0,12),position:locationPacket(),receive:receivePlayers}
+  const generation=epoch
+  const data={...session,action,look,sprite,name:avatar.name.slice(0,12),position:locationPacket(),
+   receive:peers=>{if(generation===epoch)receivePlayers(peers)}}
   if(window.POKE_FIREBASE?.databaseURL===null)throw Error('Falta configurar la URL de Realtime Database.')
   if(window.POKE_FIREBASE?.databaseURL){
    if(action==='create'||action==='join')data.world=makeWorld(action==='create')
@@ -2347,24 +2360,70 @@ const valley=(()=>{
    if(data.world)result.world=data.world
    return result
   }
-  const response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})
+  if(action==='sync'){
+   data.known=Object.fromEntries(visitors.map(p=>[p.id,p.revision]))
+   if(sprite===sentSprite)delete data.sprite
+  }
+  let response
+  try{response=await fetch('./party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:action==='leave',signal:AbortSignal.timeout(5500)})}
+  catch{throw Object.assign(Error('Sin conexión con el servidor.'),{temporary:true})}
+  if(response.status>=500)throw Object.assign(Error('Servidor temporalmente ocupado.'),{temporary:true})
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Este alojamiento necesita el servidor de Pokevolve para jugar en grupo.')
   const result=await response.json()
   if(!response.ok)throw Error(result.error||'No se pudo conectar.')
+  if(generation===epoch)sentSprite=sprite
   return result
+ }
+ function connecting(on){
+  $('host46').disabled=on
+  $('roomCode46').disabled=on
+  $('join46').disabled=on
+ }
+ async function exchange(action,cmd,code,stamp){
+  const packet=membership?{...membership,seq:++sequence,cmd:cmd||{}}:{code}
+  for(let attempt=0;;attempt++){
+   try{
+    const start=performance.now()
+    const result=await request(action,packet)
+    if(stamp===epoch&&!cloud()){
+     const elapsed=performance.now()-start
+     latency=round(latency?latency*.75+elapsed*.25:elapsed)
+    }
+    return result
+   }catch(error){
+    if(action!=='sync'||stamp!==epoch||attempt>=3||!error.temporary)throw error
+    retries=attempt+1
+    $('online46').textContent='Reconectando · '+retries+'/3'
+    $('message46').textContent='Se interrumpió la conexión. Reintentando…'
+    await new Promise(done=>setTimeout(done,350*2**attempt))
+    if(stamp!==epoch)throw error
+   }
+  }
  }
  async function sync(action='sync'){
   if(pending||action==='sync'&&!membership)return
   pending=true
   const stamp=epoch
-  const code=$('roomCode46').value.trim().toUpperCase()
+  const code=$('roomCode46').value.toUpperCase().replace(/[\s-]/g,'')
+  if(action==='join'&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){
+   pending=false
+   $('message46').textContent='Revisa el código. Usa seis letras o números, sin I, O, 0 ni 1.'
+   $('roomCode46').focus();return
+  }
+  if(!membership)connecting(true)
   if(!membership)$('message46').textContent='Conectando…'
   try{
    const cmd=queued;queued=null
-   const result=await request(action,membership?{...membership,cmd:cmd||{}}:{code})
-   if(stamp!==epoch)return
+   const result=await exchange(action,cmd,code,stamp)
+   if(stamp!==epoch){
+    if(action!=='sync')request('leave',{token:result.token,code:result.code}).catch(()=>{})
+    return
+   }
+   if(retries){retries=0;message('Conexión recuperada.')}
+   connecting(false)
    const {id,code:roomId,token}=result
-   membership={id,code:roomId,token,host:result.host}
+   membership={id,code:roomId,token,host:result.host,hostId:result.hostId}
+   $('roomCode46').value=roomId
    if(result.world){
     shared=result.world;invalidateRoom()
     roomSample=performance.now();AlbaCycle.setRoom(shared.time)
@@ -2396,11 +2455,19 @@ const valley=(()=>{
    }
    if(result.game?.fieldKey&&result.game.phase==='end')encounterKey=''
    friends.update({...result,peers:visitors},!!cmd)
-   timer=setTimeout(()=>sync(),queued?0:document.hidden?5000:280)
+   const moving=frame||visitors.some(v=>v.samples.length>1&&v.samples.at(-1).x!==v.samples.at(-2).x)
+   timer=setTimeout(()=>sync(),queued?0:document.hidden?4500:cloud()?220:moving?110:result.game?190:340)
   }catch(error){
    if(stamp!==epoch)return
    const reason=error.message==='Failed to fetch'?'No hay conexión con el servidor.':error.message
-   leave();if(advSave.pending52)Friends.recover(()=>report());$('message46').textContent=reason
+   const reconnect=error.rejoin&&membership&&!friends.locked()&&!claimPending&&!queued
+   leave()
+   if(advSave.pending52)Friends.recover(()=>report())
+   if(reconnect){
+    $('message46').textContent='Se interrumpió la conexión. Volviendo a la sala…'
+    const next=epoch
+    timer=setTimeout(()=>{if(epoch===next&&!membership&&!pending)sync('join')},1400)
+   }else $('message46').textContent=reason
    if(modal!==room)message(reason)
   }finally{if(stamp===epoch)pending=false}
  }
@@ -2414,11 +2481,12 @@ const valley=(()=>{
  $('closeRoom46').onclick=close
  $('host46').onclick=()=>sync('create')
  $('join46').onclick=()=>sync('join')
+ $('roomCode46').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sync('join')}}
  $('quit46').onclick=()=>{leave();$('message46').textContent='Has dejado la sala.'}
  $('rally46').onclick=requestTravel
  function partyActors(){
   // Render a little behind real time so packet jitter doesn't change walking speed.
-  const t=performance.now()-(window.POKE_FIREBASE?.databaseURL?140:280)
+  const t=performance.now()-(cloud()?140:clamp(115+latency*.5,115,270))
   return visitors.map(p=>{
    const path=p.samples
    let i=1

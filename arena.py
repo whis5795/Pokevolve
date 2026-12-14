@@ -141,7 +141,9 @@ def activity(code, seat, group, cmd):
         check(isinstance(mode,str) and mode in sizes and isinstance(peers,list))
         ids = [seat]+[number(x,1,6) for x in peers]
         check(len(ids)==len(set(ids))==sizes[mode], 'Elige jugadores distintos.')
-        check(set(ids) <= {r[1]['id'] for r in group.values()})
+        check(set(ids) <= {r[1]['id'] for r in group.values()}, 'Un jugador ha salido.')
+        check(not any(r[1]['id'] in peers and r[1].get('quiet') for r in group.values()),
+              'Un jugador ha pausado las invitaciones.')
         check(not any((code,i) in games for i in ids), 'Alguien ya está ocupado.')
         wild = []
         if mode.startswith('wild'):
@@ -149,7 +151,8 @@ def activity(code, seat, group, cmd):
             check(isinstance(raw,list) and len(raw)==int(mode[-1]))
             wild = [fighter(m,0,1) for m in raw]
         g = dict(ids=ids, mode=mode, phase='invite', uid=secrets.token_hex(12),
-                 keys={}, ready={}, picks={}, wild=wild, until=now+120)
+                 keys={}, ready={}, picks={}, wild=wild, until=now+120,
+                 balanced=cmd.get('balanced') is True and mode in ('pair','duel'))
         for i in ids:
             games[code,i] = g
     elif op:
@@ -175,6 +178,10 @@ def activity(code, seat, group, cmd):
                         g.update(phase='review',keys={i:secrets.token_urlsafe(24) for i in g['ids']})
                 else:
                     team = picks+g['wild']
+                    if g['balanced']:
+                        for fighter_info in team:
+                            for member in fighter_info['party']:
+                                member['lv'] = 50
                     for i,f in enumerate(team):
                         f['key']='J'+str(f['seat']) if f['seat'] else 'S'+str(i-1)
                     g.update(phase='battle', orders={}, turn=0)
@@ -209,7 +216,8 @@ def activity(code, seat, group, cmd):
     if 'team' in out:
         out['team']=[f if f['seat']==seat else {k:v for k,v in f.items() if k not in ('moves','usable','reserves')}
                      for f in g['team']]
-    out.update(picked=list(g['picks']),confirmed=list(g['ready']),ordered=list(g.get('orders',{})))
+    out.update(balanced=g['balanced'], leftMs=max(0, round((g['until']-time.monotonic())*1000)),
+               picked=list(g['picks']),confirmed=list(g['ready']),ordered=list(g.get('orders',{})))
     if g['keys']:
         out.update(offers=g['picks'],key=g['keys'][seat])
     return out

@@ -1,5 +1,5 @@
 // El anfitrión coordina las actividades. Cada cliente confirma su propia oferta en Firebase.
-function firebaseArena(users, deals){
+function firebaseArena(users, deals, positions={}){
  const games=new Map(),modes={friend:2,duel:2,pair:4,wild1:2,wild2:2,trade:2}
  function check(ok,msg='Acción inválida.'){if(!ok)throw Error(msg)}
  function number(n,max,min=0){check(Number.isInteger(n)&&n>=min&&n<=max);return n}
@@ -73,9 +73,10 @@ function firebaseArena(users, deals){
    const ids=[id,...c.peers],mode=c.mode
    check(mode!=='wild1'&&Object.hasOwn(modes,mode)&&ids.length===modes[mode]&&new Set(ids).size===ids.length)
    check(ids.every(i=>Number.isInteger(i)&&users[i]&&!games.has(i)),'Alguien ya está ocupado o salió.')
+   check(!c.peers.some(i=>positions[i]?.quiet===true),'Un jugador ha pausado las invitaciones.')
    const wild=mode.startsWith('wild')?c.wild.map(m=>fighter(m,0,1)):[]
    check(wild.length===(mode.startsWith('wild')?+mode.at(-1):0))
-   const game={ids,mode,wild,members:{...users},uid:deals.random(),phase:'invite',picks:{},ready:{},until:Date.now()+120000}
+   const game={ids,mode,wild,balanced:c.balanced===true&&['duel','pair'].includes(mode),members:{...users},uid:deals.random(),phase:'invite',picks:{},ready:{},until:Date.now()+120000}
    ids.forEach(i=>games.set(i,game));return
   }
   check(g&&c.uid===g.uid,'La actividad ya no está disponible.')
@@ -100,6 +101,7 @@ function firebaseArena(users, deals){
     g.phase='review'
    }else{
     const team=picks.concat(g.wild)
+    if(g.balanced)for(const f of team)for(const member of f.party)member.lv=50
     team.forEach((f,i)=>f.key=f.seat?'J'+f.seat:'S'+(i-1))
     Object.assign(g,{phase:'battle',turn:0,orders:{}})
     resolveTurn(g,team)
@@ -132,7 +134,7 @@ function firebaseArena(users, deals){
   const g=games.get(id)
   if(!g)return null
   const v={picked:Object.keys(g.picks).map(Number),confirmed:Object.keys(g.ready).map(Number),ordered:Object.keys(g.orders||{})}
-  for(const key of ['ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted','fieldKey','biome','water'])v[key]=g[key]
+  for(const key of ['until','balanced','ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted','fieldKey','biome','water'])v[key]=g[key]
   if(g.team)v.team=g.team.map(f=>{
    if(f.seat===id)return f
    const {moves,usable,reserves,...publicInfo}=f

@@ -22,6 +22,12 @@ def sync_room(data):
     code = str(data.get('code', ''))
     token = str(data.get('token', ''))
     action = data.get('action')
+    if action not in ('create', 'join', 'sync', 'leave', 'recover'):
+        raise ValueError('Acción de sala desconocida.')
+    if action == 'join':
+        code = ''.join(code.upper().split()).replace('-', '')
+        if len(code) != 6 or any(c not in alphabet for c in code):
+            raise ValueError('Comprueba el código de seis caracteres.')
     pos = data.get('position', {})
     if not isinstance(pos, dict) or not all(
         type(pos.get(k)) in (int, float) and -20480.5 <= pos[k] < 20479.5
@@ -41,7 +47,8 @@ def sync_room(data):
         if action == 'create':
             if len(rooms) >= 128:
                 raise ValueError('Servidor lleno.')
-            while not code or code in rooms or len(code) != 6:
+            code = ''
+            while not code or code in rooms:
                 code = ''.join(secrets.choice(alphabet) for _ in range(6))
             rooms[code] = {}
         group = rooms.get(code)
@@ -61,28 +68,63 @@ def sync_room(data):
             return {}
         else:
             seat = group[token][1]['id']
+        # La secuencia pertenece a esta sesión, aunque otra persona reutilice su plaza.
+        previous = group.get(token)
+        meta = previous[2] if previous else dict(session=secrets.token_hex(6), seq=0, warning='')
+        seq = data.get('seq')
+        if seq is not None and (type(seq) is not int or not 0 < seq < 2**53):
+            raise ValueError('Secuencia de sala inválida.')
+        repeated = seq is not None and seq <= meta['seq']
         avatar = data.get('look', {})
         look = {k:v for k,v in avatar.items() if k in (
             'gender','skin','hair','eyes','shirt','pants','shoe','hat','style',
             'outfit','accessory','bag') and type(v) is int and 0 <= v < 64} if isinstance(avatar,dict) else {}
         name = data.get('name')
-        sprite = data.get('sprite')
+        sprite = data.get('sprite', previous[1]['sprite'] if previous else '')
+        if not isinstance(sprite, str) or len(sprite) > 27308:
+            sprite = ''
+        if not previous or previous[1]['sprite'] != sprite:
+            meta['revision'] = secrets.token_hex(6)
+        level = pos.get('level')
+        ping = pos.get('ping')
+        if not (isinstance(ping, dict) and ping.get('kind') in ('here','help','ready','wait','goal')
+                and type(ping.get('n')) is int and 0 < ping['n'] < 2**53
+                and all(type(ping.get(k)) is int and abs(ping[k]) <= 20480 for k in ('x','y'))):
+            ping = None
+        else:
+            ping = {k:ping[k] for k in ('x','y','kind','n')}
         direction = pos.get('dir')
         heading = pos.get('heading')
         if type(heading) not in (int, float) or not -3.142 <= heading <= 3.142:
             heading = None
-        group[token] = (now, dict(id=seat,
+        public = dict(id=seat, session=meta['session'], revision=meta['revision'],
+            away=pos.get('away') is True, bike=pos.get('bike') is True, ping=ping,
+            state=pos.get('state') if pos.get('state') in ('field','menu','busy','battle') else 'field',
+            quiet=pos.get('quiet') is True,
+            level=level if type(level) is int and 0 < level <= 999999 else 1,
             name=name[:12] if isinstance(name,str) else '',
-            sprite=sprite if isinstance(sprite,str) and len(sprite)<=27308 else '',x=pos['x'],y=pos['y'],
-            dir=direction if direction in (0,1,2,3) else 0,heading=heading,look=look))
+            sprite=sprite,x=pos['x'],y=pos['y'],
+            dir=direction if direction in (0,1,2,3) else 0,heading=heading,look=look)
+        group[token] = (now, previous[1] if repeated and previous else public, meta)
         try:
-            game = arena.activity(code, seat, group, data.get('cmd', {}))
-            error = ''
+            game = arena.activity(code, seat, group, {} if repeated else data.get('cmd', {}))
+            error = meta['warning'] if repeated else ''
         except ValueError as ex:
             error = str(ex)
             game = arena.activity(code, seat, group, {})
-        return dict(code=code,token=token,id=seat, game=game, warning=error,
-                    peers=[r[1] for k,r in group.items() if k != token])
+        if seq is not None and not repeated:
+            meta.update(seq=seq, warning=error)
+        known = data.get('known')
+        peers = []
+        for key, (_, peer, _) in group.items():
+            if key == token:
+                continue
+            entry = dict(peer)
+            if isinstance(known, dict) and known.get(str(peer['id'])) == peer['revision']:
+                del entry['sprite']
+            peers.append(entry)
+        return dict(code=code, token=token, id=seat, game=game, warning=error, peers=peers,
+                    host=next(iter(group)) == token, hostId=next(iter(group.values()))[1]['id'])
 
 
 ROOT = Path(__file__).resolve().parent

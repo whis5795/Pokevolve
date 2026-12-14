@@ -64,27 +64,38 @@ const FirebaseParty=(()=>{
    throw e
   }
   const tokens={},users={},positions={},world=data.world
-  const cleanupClock=world?db.onValue(db.ref(database,'.info/serverTimeOffset'),v=>world.clock(v.val()||0)):null
+  let offset=0
+  const cleanupClock=db.onValue(db.ref(database,'.info/serverTimeOffset'),v=>{
+   offset=v.val()||0;world?.clock(offset)
+  })
   const s={id,code,token,last:pos,peers:[],view:{},stops:[]}
-  const fail=()=>{if(!s.closed)s.error=Error('Se perdió la conexión con la sala.')}
+  const fail=()=>{
+   if(s.closed)return
+   s.error=Error('Se perdió la conexión con la sala.')
+   if(s.ack)s.ack()
+  }
   const watch=(r,fn)=>s.stops.push(db.onValue(r,snap=>fn(snap.val()),fail))
   s.close=async()=>{
+   if(s.closed)return
    s.closed=true
    s.stops.forEach(stop=>stop())
    if(s.ack)s.ack()
    listenInbox?.();cleanupClock?.();clearInterval(s.simulation)
-   await db.update(room(),cleanup)
-   await disconnect.cancel()
+   // Al cortarse la red, onDisconnect se encarga de la plaza antigua.
+   if(!s.disconnected){
+    await db.update(room(),cleanup)
+    await disconnect.cancel()
+   }
   }
   let inbox={},running=false,dirty=false
   const sent={},acks={}
   async function pump(){
-   if(!host||s.closed)return
+   if(!host||s.closed||s.error)return
    dirty=true
    if(running)return
    running=true
    try{
-    while(dirty&&!s.closed){
+    while(dirty&&!s.closed&&host&&!s.error){
      dirty=false
      await arena.maintain()
      world?.tick(positions)
@@ -103,7 +114,7 @@ const FirebaseParty=(()=>{
       const msg=JSON.stringify({...acks[seat],owner:uid,token:tokens[seat],world:world?.state,game:arena.view(+seat)})
       if(sent[user]!==msg)updates[user]=sent[user]=msg
      }
-     if(Object.keys(updates).length&&!s.closed)await db.update(room('views'),updates)
+     if(Object.keys(updates).length&&!s.closed&&host&&!s.error)await db.update(room('views'),updates)
     }
    }catch{fail()}finally{running=false}
   }
@@ -128,27 +139,38 @@ const FirebaseParty=(()=>{
    const changed=owner!==undefined
    owner=value
    s.host=owner===uid
+   s.hostId=+Object.keys(users).find(k=>users[k]===owner)||0
    if(changed){
     s.changed=true;s.view={}
     if(s.ack)s.ack()
    }
+   if(!s.host&&host){
+    host=false;clearInterval(s.simulation);listenInbox?.();listenInbox=null;inbox={}
+    for(const key of Object.keys(sent))delete sent[key]
+   }
    if(!owner){elect();return}
    if(s.host&&!host){
     host=true
-    arena=firebaseArena(users,deals)
+    arena=firebaseArena(users,deals,positions)
     if(world)s.simulation=setInterval(pump,125)
     listenInbox=db.onValue(room('inbox'),snap=>{inbox=snap.val()||{};pump()},fail)
     pump()
    }
   })
-  watch(db.ref(database,'.info/connected'),v=>{if(!v)fail()})
+  watch(db.ref(database,'.info/connected'),v=>{
+   if(v){s.connected=true;return}
+   if(s.connected){s.disconnected=true;fail();s.error.rejoin=true}
+  })
   const tracks={}
   watch(room('players'),players=>{
    if(players?.[id]?.token!==token)return fail()
    s.peers=[]
    for(let seat=1;seat<=6;seat++){
     const p=players[seat]
-    if(!p){delete positions[seat];delete users[seat];delete tracks[seat];delete acks[seat];continue}
+    if(tokens[seat]!==p?.token){
+     delete positions[seat];delete users[seat];delete tracks[seat];delete acks[seat];delete tokens[seat]
+    }
+    if(!p)continue
     tokens[seat]=p.token
     users[seat]=p.uid
     const point=parse(p.pos)
@@ -170,6 +192,7 @@ const FirebaseParty=(()=>{
      s.peers.push({...point,account:p.uid,id:seat,look:point.look||{},sprite:p.sprite,samples})
     }
    }
+   s.hostId=+Object.keys(users).find(k=>users[k]===owner)||0
    elect()
    s.receive?.(s.peers)
    pump()
@@ -182,7 +205,7 @@ const FirebaseParty=(()=>{
    if(s.ack&&s.view.nonce===s.nonce)s.ack()
   })
   s.send=async cmd=>{
-   if(!owner){s.nonce=null;return}
+   if(!owner){s.nonce=null;throw Error('Cambio de anfitrión. Vuelve a entrar en la sala.')}
    if(cmd.op==='confirm')await deals.confirm(cmd.key)
    const nonce=s.nonce=random(),ack=new Promise(resolve=>s.ack=resolve)
    await db.set(room('inbox/'+id),{uid,msg:JSON.stringify({...cmd,nonce,token,owner})})
@@ -198,13 +221,14 @@ const FirebaseParty=(()=>{
     if(!s.closed)s.spriteError='Dibujo sin compartir · Revisa las reglas de Firebase'
    })
   }
+  s.remaining=until=>Math.max(0,until-Date.now()-offset)
   s.move=p=>db.set(room('players/'+id+'/pos'),p)
   return s
  }
  function position(data){return JSON.stringify({...data.position,look:data.look,name:data.name})}
  function move(token,point){
   const s=session
-  if(!s||s.closed||s.token!==token||!s.profile)return
+  if(!s||s.closed||s.error||s.token!==token||!s.profile)return
   const pos=position({...s.profile,position:point})
   if(pos!==s.last){s.last=pos;s.move(pos).catch(e=>s.error=e)}
  }
@@ -218,7 +242,9 @@ const FirebaseParty=(()=>{
    const service=await timeout(ready())
    if(data.action==='create'||data.action==='join'){
     if(session){const old=session;session=null;await old.close()}
-    session=await open(data,service)
+    const opening=open(data,service)
+    try{session=await timeout(opening)}
+    catch(error){opening.then(late=>late.close()).catch(()=>{});throw error}
    }
    const s=session
    if(!s||data.token&&s.token!==data.token)throw Error('Vuelve a entrar en la sala.')
@@ -231,7 +257,9 @@ const FirebaseParty=(()=>{
    if(data.cmd?.op)await timeout(s.send(data.cmd))
    if(s.error)throw s.error
    const changed=s.changed;s.changed=false
-   return {account:service.uid,reward:s.view.reward,granted:!changed&&!!s.nonce&&!!data.cmd?.op&&s.view.nonce===s.nonce&&s.view.granted===true,host:s.host,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
+   const game=s.view.game
+   if(game?.until)game.leftMs=s.remaining(game.until)
+   return {account:service.uid,reward:s.view.reward,granted:!changed&&!!s.nonce&&!!data.cmd?.op&&s.view.nonce===s.nonce&&s.view.granted===true,host:s.host,hostId:s.hostId,changed,code:s.code,id:s.id,token:s.token,peers:s.peers,spriteError:s.spriteError,game:s.view.game||null,warning:s.view.warning||''}
   }catch(e){
    if(e.code==='auth/operation-not-allowed'||e.code==='auth/configuration-not-found')throw Error('Activa el acceso anónimo en Firebase Authentication.')
    if(/permission/i.test(e.message))throw Error('Firebase denegó el acceso. Revisa las reglas de Realtime Database.')
