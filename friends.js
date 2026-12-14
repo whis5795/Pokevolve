@@ -72,9 +72,161 @@ const Friends=(()=>{
   const book=node(address,'div')
   const toast=node($('valley'),'aside')
   toast.id='invite63';toast.hidden=true;toast.setAttribute('aria-live','polite')
+  const phrases=['¡Hola! 👋','¡Vamos! 🚲','Gracias 💚','¡Buen combate! ⭐','¿Intercambiamos?','¿Un duelo?','¿Hacemos equipo?','¡Ruta completada!','Necesito curarme','Te espero aquí','Voy de camino','¡Cuidado!','👍','🎉','😄','¡Hasta pronto!']
+  let outgoing=null,chatUntil=0,again=0,liveGames=[],frames=[],camera='',lastFrame='',relay=null,remoteTrade=''
+  const messages=[],recent=new Map(),online=new Map(),mutedPlayers=new Set()
+  const chat=()=>performance.now()<chatUntil?outgoing:null
+  function addChat(author,index){
+   messages.push(author+' · '+phrases[index])
+   if(messages.length>24)messages.shift()
+   chatLog()
+  }
+  function chatLog(){
+   const box=$('log71')
+   if(!box)return
+   box.replaceChildren()
+   for(const m of messages)node(box,'div',m)
+   if(!messages.length)node(box,'small','Elige una frase o un emoji para conversar.')
+   box.scrollTop=box.scrollHeight
+  }
+  function socialUpdate(r){
+   const now=performance.now()
+   for(const p of roster){
+    const c=p.chat,key=identity(p)
+    if(!c||!Number.isInteger(c.index)||!phrases[c.index]||!Number.isSafeInteger(c.id)||recent.get(key)===c.id)continue
+    recent.set(key,c.id)
+    if(muted||mutedPlayers.has(key))continue
+    addChat(p.name,c.index)
+    if(api.available()&&!game)api.message(messages.at(-1))
+   }
+   for(const b of root.querySelectorAll('[data-chat71]'))b.disabled=busy||now<again
+   liveGames=Array.isArray(r.live)?r.live.filter(v=>v?.team?.length&&v.team.every(t=>D[t.id-1])):[]
+   if(game?.team&&lastFrame!==game.uid+'-'+game.turn+'-'+game.phase){
+    if(!lastFrame.startsWith(game.uid+'-'))frames=[]
+    lastFrame=game.uid+'-'+game.turn+'-'+game.phase
+    frames.push({turn:game.turn,log:game.log.slice(),team:game.team.map(({id,key,side,hp,max,lv})=>({id,key,side,hp,max,lv}))})
+    if(frames.length>101)frames.shift()
+    if(game.phase==='end'){
+     const data=Horizons.data()
+     data.replays=[{mode:game.mode,frames,result:game.result,date:new Date().toLocaleDateString('es')},...(data.replays||[])].slice(0,3)
+     persistAdventure()
+    }
+   }
+   const box=$('watch71')
+   if(box)renderBroadcast(box)
+   if(remoteTrade&&!game){
+    const target=roster.find(p=>p.account===remoteTrade)
+    if(target){preferred=target.id;tab='play';mode='trade';remoteTrade='';stamp=''}
+   }
+  }
+  function board(box,frame){
+   box.replaceChildren()
+   node(box,'b','Turno '+frame.turn)
+   const grid=node(box,'div','','pair70')
+   for(const side of [0,1]){
+    const col=node(grid,'section')
+    for(const m of frame.team.filter(t=>t.side===side)){
+     const line=node(col,'div','','watcher71')
+     node(line,'b',m.key+' · '+D[m.id-1][0])
+     node(line,'small','Nv. '+m.lv+' · '+m.hp+'/'+m.max+' PS')
+     const meter=node(line,'progress');meter.value=m.hp/m.max
+    }
+   }
+   node(box,'small',frame.log.join(' · '))
+  }
+  function renderBroadcast(box){
+   const v=liveGames.find(g=>g.uid===camera)||liveGames[0]
+   const key=liveGames.map(g=>g.uid+g.turn).join('/')+camera
+   if(box.dataset.index===key)return
+   box.dataset.index=key;box.replaceChildren()
+   if(!v){node(box,'small','No hay combates en directo.');return}
+   for(const g of liveGames)button(box,modes[g.mode]+' · '+g.team.map(t=>t.key).join(' / '),()=>{camera=g.uid;renderBroadcast(box)})
+   board(node(box,'div'),v)
+  }
+  function social(){
+   node(root,'b','Chat de la sala')
+   const box=node(root,'div','','chat71')
+   box.id='log71';box.role='log';chatLog()
+   const grid=node(root,'div','','phrases71')
+   phrases.forEach((label,index)=>{
+    const b=button(grid,label,()=>{
+     const now=performance.now()
+     if(now<again)return
+     again=now+1600;chatUntil=now+10000
+     outgoing={id:crypto.getRandomValues(new Uint32Array(1))[0]+1,index}
+     addChat('Tú',index);api.flush()
+     for(const b of grid.children)b.disabled=true
+    })
+    b.dataset.chat71=index
+   })
+   node(root,'b','Espectador · En directo')
+   const box2=node(root,'div','','broadcast71')
+   box2.id='watch71';renderBroadcast(box2)
+   node(root,'b','Repeticiones · Últimos tres combates')
+   const replays=Horizons.data().replays||[]
+   if(!replays.length)node(root,'small','Cuando termines un combate aparecerá aquí su repetición por turnos.')
+   for(const match of replays)button(root,modes[match.mode]+' · '+match.date+' · '+match.result,()=>{
+    const ui=AlbaUI.modal('Repetición')
+    const view=node(ui.body,'section'),range=node(ui.body,'input')
+    Object.assign(range,{type:'range',min:0,max:match.frames.length-1,value:0})
+    range.setAttribute('aria-label','Turno')
+    const render=()=>board(view,match.frames[+range.value])
+    range.oninput=render;render()
+    const next=node(ui.body,'div','','pair70')
+    ui.btn(next,'Anterior',()=>{range.stepDown();render()})
+    ui.btn(next,'Siguiente',()=>{range.stepUp();render()})
+    let interval
+    const play=ui.btn(ui.body,'Reproducir',()=>{
+     if(interval){clearInterval(interval);interval=null;play.textContent='Reproducir';return}
+     if(+range.value===+range.max){range.value=0;render()}
+     play.textContent='Pausa'
+     interval=setInterval(()=>{
+      if(+range.value>=+range.max){play.click();return}
+      range.stepUp();render()
+     },1750)
+    })
+    ui.dlg.addEventListener('close',()=>clearInterval(interval))
+   })
+  }
+  function admin(){
+   node(root,'b',hostId===me?'Administrar sala':'Silenciar jugadores')
+   for(const p of roster){
+    const row=node(root,'div','','moderate71')
+    node(row,'b',p.name+' · J'+p.id)
+    const key=identity(p)
+    button(row,mutedPlayers.has(key)?'Escuchar':'Silenciar',()=>{if(mutedPlayers.has(key))mutedPlayers.delete(key);else mutedPlayers.add(key);paint()})
+    if(me===hostId){
+     for(const [label,block] of [['Expulsar',false],['Bloquear',true]])button(row,label,()=>{
+      if(confirm('¿'+label+' a '+p.name+' de esta sala?'))send('moderate',{target:p.id,session:p.session,account:p.account,block})
+     })
+    }
+   }
+   if(hostId===me)node(root,'small','Bloquear impide volver a esta sala con la misma cuenta o perfil. Al cambiar de anfitrión en Firebase termina el bloqueo.')
+  }
+  function stopRelay(){
+   relay?.close();relay=null;online.clear()
+  }
+  async function connectFriends(){
+   if(!contacts.size||relay||!address.open||!window.POKE_FIREBASE?.databaseURL)return
+   let linkRef
+   const ticket=relay={close(){}};listContacts()
+   try{
+    const link=await FirebaseParty.friends([...contacts.keys()],(uid,state)=>{
+     if(!contacts.has(uid)||relay!==ticket&&relay!==linkRef)return
+     online.set(uid,state);listContacts()
+    })
+    if(relay!==ticket)return link.close()
+    linkRef=link
+    relay=link;listContacts()
+   }catch{
+    if(relay===ticket){relay=null;listContacts();node(book,'small','Presencia remota no disponible. Puedes compartir el código de sala.')}
+   }
+  }
+  address.ontoggle=()=>{if(address.open)listContacts()}
+  window.addEventListener('pagehide',stopRelay)
   function loadContacts(uid){
    if(!uid||account===uid)return
-   account=uid;contacts.clear()
+   stopRelay();account=uid;contacts.clear()
    try{
     for(const [id,n] of JSON.parse(localStorage.getItem('albaFriends:'+uid)||'[]'))
      if(typeof id==='string'&&typeof n==='string')contacts.set(id,n)
@@ -88,17 +240,38 @@ const Friends=(()=>{
   }
   function listContacts(){
    book.replaceChildren()
-   summary.textContent='Amigos · '+contacts.size
+   summary.textContent='Amigos · '+contacts.size+(relay?.send?' · En línea':'')
+   if(contacts.size){
+    const status=button(book,relay?.send?'Desconectar presencia':relay?'Conectando…':'Mostrarme en línea',()=>{
+     if(relay){stopRelay();listContacts()}else connectFriends()
+    })
+    status.disabled=!!relay&&!relay.send
+    node(book,'small','Activa la presencia para compartir tu estado con tus amigos y recibir invitaciones hasta que te desconectes.')
+   }
    for(const [uid,n] of contacts){
     const seat=peers.find(([i])=>identities.get(i)===uid)?.[0]
     const row=node(book,'div','','contact63')
     const title=node(row,'div')
     node(title,'b',seat?trainer(seat):n)
-    node(title,'small',seat?'En tu sala · J'+seat:'Fuera de esta sala')
+    const state=online.get(uid)
+    node(title,'small',seat?'En tu sala · J'+seat:state?'En línea':relay?.send?'Sin conexión':'Fuera de esta sala')
+    if(!seat&&me&&relay?.send){
+     for(const [label,trade] of [['Invitar',false],['Intercambio',true]]){const b=button(row,label,async()=>{
+      try{
+       await relay.send(uid,api.code(),trade)
+       if(trade)remoteTrade=uid
+       b.textContent='Enviado'
+      }catch{b.textContent='Reintentar'}
+     })}
+    }
+    if(!seat&&!me&&state?.code&&!quiet)button(row,state.trade?'Unirme para intercambiar':'Aceptar invitación',()=>{
+     if(Math.abs(Date.now()-state.sent)>=180000){state.code='';listContacts();return}
+     address.open=false;api.joinCode(state.code)
+    })
     if(seat)button(row,'Invitar',()=>{preferred=seat;tab='play';address.open=false;paint()})
     const remove=button(row,'Quitar',()=>{
      if(remove.textContent==='Quitar'){remove.textContent='¿Seguro?';return}
-     contacts.delete(uid);saveContacts();paint()
+     contacts.delete(uid);stopRelay();saveContacts();paint()
     })
    }
    if(!contacts.size)node(book,'small','Para agregar a alguien, entra en una sala y envíale una solicitud.')
@@ -139,6 +312,7 @@ const Friends=(()=>{
    listContacts();promptInvite()
   }
   function clear(){
+   messages.length=0;recent.clear();mutedPlayers.clear();outgoing=null;liveGames=[];camera='';remoteTrade=''
    identities.clear();toast.hidden=true;preferred=0
    trail=null;route=[];joined=0;trailHud.hidden=true
    roster=[];received.clear();selection=[];rematch=null;tracking=null;signal=null;signalNext=0;signalUntil=0
@@ -164,11 +338,12 @@ const Friends=(()=>{
     if(key!==lastParty||Number.isFinite(game.leftMs))lastDeadline=performance.now()+(game.leftMs??120000)
     lastParty=key
    }
+   socialUpdate(r)
    live()
    promptInvite()
    if(game?.mode==='friend'&&game.accepted&&saved!==game.uid){
     const seat=game.ids.find(i=>i!==me),uid=identities.get(seat)
-    if(uid){contacts.set(uid,trainer(seat));saved=game.uid;saveContacts()}
+    if(uid){contacts.set(uid,trainer(seat));saved=game.uid;stopRelay();saveContacts()}
    }
    if(game?.phase==='end'&&game.uid===declined&&!busy){declined='';send('dismiss');return}
    $('multi46').classList.toggle('invite52',!!game)
@@ -332,7 +507,7 @@ const Friends=(()=>{
     const s=activeSignal(p)
     if(!s||received.get(p.id)===s.n)continue
     received.set(p.id,s.n)
-    if(muted||game||!api.available())continue
+    if(muted||mutedPlayers.has(identity(p))||game||!api.available())continue
     signalToast.textContent=p.name+' · '+signals[s.kind]+'  →'
     signalToast.hidden=false
     signalToast.dataset.until=String(now+5800)
@@ -379,19 +554,40 @@ const Friends=(()=>{
    const info=$('groupProgress69')
    if(info)info.value=AlbaJournal.book().together
   }
+  function invitation(box,trade){
+   const url=new URL(location.href);url.search=''
+   url.hash=new URLSearchParams({sala:api.code(),...(trade?{intercambio:me}:{})})
+   const b=button(box,trade?'Enlace de intercambio':'Enlace de sala',async()=>{
+    try{
+     await navigator.clipboard.writeText(url.href)
+     b.textContent='¡Enlace copiado!'
+     setTimeout(()=>b.textContent=trade?'Enlace de intercambio':'Enlace de sala',2200)
+    }catch{
+     const input=box.querySelector('input')||node(box,'input')
+     input.readOnly=true;input.value=url.href
+     input.setAttribute('aria-label','Enlace para copiar')
+     input.focus();input.select()
+    }
+   })
+  }
   function lobby(){
    const tabs=node(root,'div','','tabs69')
-   for(const [id,title] of [['play','Actividades'],['map','Expedición'],['prefs','Ajustes']]){
+   for(const [id,title] of [['play','Actividades'],['map','Expedición'],['social','Social'],['prefs','Ajustes']]){
     const b=button(tabs,title,()=>{tab=id;paint()})
     b.setAttribute('aria-pressed',String(tab===id))
    }
+   if(tab==='social'){social();return}
    if(tab==='prefs'){
+    const share=node(root,'div','','buttons69')
+    invitation(share,false);invitation(share,true)
+    node(root,'small','El enlace permite entrar a la sala. Compártelo solo con personas de confianza. Cada intercambio requiere confirmación.')
     const change=(title,setting,fn)=>{
      const b=button(root,title+' · '+(setting?'Sí':'No'),()=>{fn();paint();api.flush()})
      b.setAttribute('aria-pressed',String(setting))
     }
     change('Pausar invitaciones',quiet,()=>quiet=!quiet)
     change('Silenciar señales',muted,()=>{muted=!muted;signalToast.hidden=true})
+    admin()
     node(root,'small','Estos ajustes se aplican a tu sesión. El resto del grupo seguirá viendo tu posición y tu personaje.')
     return
    }
@@ -807,7 +1003,7 @@ const Friends=(()=>{
    node(root,'small',notice).id='note52'
   }
   const state=()=>game?.phase==='battle'?'battle':game?'busy':!api.available()?'menu':'field'
-  return {paint,clear,locked,update,refresh,state,ping,routePoint:()=>joined&&!trail?.done?trail:null,routeData:()=>({joined,trail:hostId===me?trail:null}),marker:p=>muted?null:activeSignal(p),quiet:()=>quiet}
+  return {paint,clear,locked,update,refresh,state,ping,chat,stageTrade(id){preferred=id;mode='trade';tab='play';rematch=null;stamp=''},canResume:()=>!game||game.phase==='battle',routePoint:()=>joined&&!trail?.done?trail:null,routeData:()=>({joined,trail:hostId===me?trail:null}),marker:p=>muted?null:activeSignal(p),quiet:()=>quiet}
  }
  return {create,recover}
 })()

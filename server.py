@@ -54,6 +54,10 @@ def sync_room(data):
         group = rooms.get(code)
         if group is None:
             raise ValueError('La sala no existe o ha caducado.')
+        client = str(data.get('client', ''))[:64]
+        blocked = next(iter(group.values()))[2]['blocked'] if group else set()
+        if action == 'join' and client and client in blocked:
+            raise ValueError('No puedes volver a entrar en esta sala.')
         if action in ('join', 'create'):
             if len(group) >= 6:
                 raise ValueError('La sala ya tiene seis jugadores.')
@@ -70,7 +74,7 @@ def sync_room(data):
             seat = group[token][1]['id']
         # La secuencia pertenece a esta sesión, aunque otra persona reutilice su plaza.
         previous = group.get(token)
-        meta = previous[2] if previous else dict(session=secrets.token_hex(6), seq=0, warning='')
+        meta = previous[2] if previous else dict(session=secrets.token_hex(6), seq=0, warning='', client=client, blocked=blocked)
         seq = data.get('seq')
         if seq is not None and (type(seq) is not int or not 0 < seq < 2**53):
             raise ValueError('Secuencia de sala inválida.')
@@ -110,7 +114,13 @@ def sync_room(data):
         heading = pos.get('heading')
         if type(heading) not in (int, float) or not -3.142 <= heading <= 3.142:
             heading = None
-        public = dict(id=seat, session=meta['session'], revision=meta['revision'],
+        chat = pos.get('chat')
+        if (isinstance(chat, dict) and type(chat.get('id')) is int and 0 < chat['id'] <= 2**32
+                and type(chat.get('index')) is int and 0 <= chat['index'] < 16):
+            chat = dict(id=chat['id'], index=chat['index'])
+        else:
+            chat = None
+        public = dict(id=seat, chat=chat, session=meta['session'], revision=meta['revision'],
             away=pos.get('away') is True, bike=pos.get('bike') is True, ping=ping,
             state=pos.get('state') if pos.get('state') in ('field','menu','busy','battle') else 'field',
             quiet=pos.get('quiet') is True, joined=joined, trail=trail,
@@ -120,7 +130,19 @@ def sync_room(data):
             dir=direction if direction in (0,1,2,3) else 0,heading=heading,look=look)
         group[token] = (now, previous[1] if repeated and previous else public, meta)
         try:
-            game = arena.activity(code, seat, group, {} if repeated else data.get('cmd', {}))
+            cmd = {} if repeated else data.get('cmd', {})
+            if isinstance(cmd, dict) and cmd.get('op') == 'moderate':
+                if next(iter(group)) != token:
+                    raise ValueError('Solo puede hacerlo el anfitrión.')
+                target = next((k for k, row in group.items() if row[1]['session'] == cmd.get('session')), None)
+                if not target or target == token:
+                    raise ValueError('Esa persona ya no está disponible.')
+                _, other, info = group.pop(target)
+                arena.drop(code, other['id'])
+                if cmd.get('block') is True and info['client']:
+                    blocked.add(info['client'])
+                cmd = {}
+            game = arena.activity(code, seat, group, cmd)
             error = meta['warning'] if repeated else ''
         except ValueError as ex:
             error = str(ex)
@@ -136,7 +158,14 @@ def sync_room(data):
             if isinstance(known, dict) and known.get(str(peer['id'])) == peer['revision']:
                 del entry['sprite']
             peers.append(entry)
-        return dict(code=code, token=token, id=seat, game=game, warning=error, peers=peers,
+        live = {}
+        for _, member, _ in group.values():
+            active = arena.games.get((code, member['id']))
+            if not active or active['phase'] != 'battle' or active['uid'] in live:
+                continue
+            live[active['uid']] = dict(uid=active['uid'], mode=active['mode'], turn=active['turn'],
+                log=active.get('log', []), team=[{k: f[k] for k in ('id','key','side','lv','hp','max')} for f in active['team']])
+        return dict(code=code, token=token, id=seat, game=game, warning=error, peers=peers, live=list(live.values()),
                     host=next(iter(group)) == token, hostId=next(iter(group.values()))[1]['id'])
 
 

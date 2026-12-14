@@ -232,6 +232,80 @@ class ExplorationTest(unittest.TestCase):
         host.locator('#multi46').click()
         host.get_by_text('Sin jugadores disponibles', exact=True).wait_for()
 
+    def test_invitation_link(self):
+        host = self.page
+        host.locator('#avatarGo').click()
+        host.locator('#multi46').click()
+        host.locator('#host46').click()
+        host.locator('.tabs69').get_by_text('Ajustes').click()
+        host.context.grant_permissions(['clipboard-read','clipboard-write'])
+        host.get_by_text('Enlace de intercambio',exact=True).click()
+        host.get_by_text('¡Enlace copiado!',exact=True).wait_for()
+        code = host.locator('#code46').inner_text().split()[1]
+        link = host.evaluate('navigator.clipboard.readText()')
+        self.assertEqual(link,self.url+'#sala='+code+'&intercambio=1')
+        guest = self.player('Valle')
+        guest.evaluate('link=>location.hash=new URL(link).hash',link)
+        guest.locator('#avatarGo').click()
+        guest.locator('#join46').wait_for()
+        self.assertEqual(guest.locator('#roomCode46').input_value(),code)
+        self.assertEqual(guest.url,self.url)
+        guest.locator('#join46').click()
+        guest.locator('[data-mode=trade][aria-pressed=true]').wait_for()
+        self.assertTrue(guest.get_by_text('Enviar invitación',exact=True).is_visible())
+
+    def test_formations_pc(self):
+        p = self.page
+        p.locator('#avatarGo').click()
+        p.keyboard.press('h')
+        dialog = p.locator('dialog.al70')
+        dialog.get_by_text('Formaciones e informes',exact=False).click()
+        dialog.get_by_text('Guardar 1',exact=True).click()
+        p.evaluate("""() => {
+            advSave.boxes[0]=[advSave.party[0]]
+            advSave.party=[storyEntry(2,10)]
+            ensurePartyIds()
+        }""")
+        dialog.get_by_text('Usar 1',exact=True).click()
+        self.assertEqual(p.evaluate("""() => {
+            const s=loadAdventure()
+            return [s.party[0].uid===s.alba70.teams[0][0],s.boxes.flat().filter(Boolean).map(m=>m.id)]
+        }"""),[True,[2]])
+
+    def test_social_room(self):
+        host, guest = self.two_players()
+        third = self.player('Río')
+        third.locator('#avatarGo').click()
+        third.locator('#multi46').click()
+        third.locator('#roomCode46').fill(host.locator('#code46').inner_text().split()[1])
+        third.locator('#join46').click()
+        for p in (guest, third):
+            p.locator('.tabs69').get_by_text('Social').click()
+        guest.locator('[data-chat71="0"]').click()
+        third.locator('#log71').filter(has_text='Valle').wait_for()
+        guest.locator('.tabs69').get_by_text('Actividades').click()
+        host.get_by_text('Enviar invitación', exact=True).click()
+        for p in (host, guest):
+            p.get_by_text('Listo para luchar', exact=True).click()
+        third.locator('.watcher71').first.wait_for()
+        for p in (host, guest):
+            p.locator('.moves63 button:enabled').first.click()
+        third.locator('#watch71').filter(has_text='Turno 2').wait_for()
+        host.get_by_text('Abandonar combate', exact=True).click()
+        host.get_by_text('Confirmar abandono', exact=True).click()
+        for p in (host, guest):
+            p.get_by_text('Volver a la sala', exact=True).click()
+        guest.locator('.tabs69').get_by_text('Social').click()
+        guest.locator('#friends52 button').last.click()
+        guest.locator('.al70').get_by_text('Siguiente').click()
+        guest.locator('.al70').get_by_text('Turno 2', exact=True).wait_for()
+        host.on('dialog',lambda d:d.accept())
+        host.locator('.tabs69').get_by_text('Ajustes').click()
+        host.locator('.moderate71').filter(has_text='Río').get_by_text('Bloquear').click()
+        third.locator('#host46').wait_for()
+        third.locator('#join46').click()
+        third.locator('#message46').filter(has_text='No puedes').wait_for()
+
     def test_cooperative_route(self):
         host, guest = self.two_players()
         host.evaluate('advSave.pins=[{x:0,y:0},{x:0,y:18}]')
@@ -335,6 +409,7 @@ class ExplorationTest(unittest.TestCase):
          }
          const notify=paths=>{for(const h of [...hooks])if(paths.some(p=>p===h.r||p.startsWith(h.r+'/')||h.r.startsWith(p+'/')))h.fn(snap(h.r))}
          const tick=()=>new Promise(resolve=>setTimeout(resolve,100))
+         const links={}
          function client(uid){
           const db={
            ref:(_,p)=>p,get:async r=>snap(r),
@@ -361,15 +436,24 @@ class ExplorationTest(unittest.TestCase):
            }}
           }
           const mock={db,ref:p=>'pokevolve/'+p,uid,database:{},deals:{random:()=>crypto.randomUUID()}}
-          const party=createFirebaseParty(async()=>mock)
+          const party=links[uid]=createFirebaseParty(async()=>mock)
           const data={name:uid,position:{x:0,y:0},look:{},world:{tick(){},receive(){},clock(){},state:{}}}
-          return async(action,cmd,code)=>{
+          return async(action,cmd,code,resume=false)=>{
            if(action==='join')delete data.token
-           const res=await party.request({...data,action,cmd,code:code||data.code})
+           const res=await party.request({...data,action,cmd,resume,code:code||data.code})
            if(res){data.token=res.token;data.code=res.code}
            return res
           }
          }
+         client('amigo123');client('amigo456')
+         let seen=null
+         const first=await links.amigo123.friends(['amigo456'],()=>{})
+         const second=await links.amigo456.friends(['amigo123'],(_,state)=>{seen=state})
+         await first.send('amigo456','ABC234',true)
+         if(!seen?.trade||seen.code!=='ABC234')throw Error('Falta la invitación')
+         first.close()
+         if(seen)throw Error('La presencia no se cerró')
+         second.close()
          const a=client('a'),b=client('b')
          const {code}=await a('create')
          const j=await b('join',null,code)
@@ -379,6 +463,11 @@ class ExplorationTest(unittest.TestCase):
          const uid=duel.game.uid,pick={id:1,lv:4,moves:['Placaje']}
          await a('sync',{op:'ready',uid,pick})
          const battle=await b('sync',{op:'ready',uid,pick})
+         for(const h of [...hooks])if(h.uid==='b'&&h.r==='.info/connected')h.fn({val:()=>false})
+         await cleanups.b();await tick()
+         await b('sync',null,code,true);await tick()
+         const back=await b('sync')
+         if(back.game?.uid!==uid||back.game.turn!==1||back.id!==j.id)throw Error('No se recuperó el combate')
          await a('leave');await tick()
          const migrated=await b('sync')
          const c=client('c')

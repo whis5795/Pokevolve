@@ -1,6 +1,6 @@
 // El anfitrión coordina las actividades. Cada cliente confirma su propia oferta en Firebase.
 function firebaseArena(users, deals, positions={}){
- const games=new Map(),modes={friend:2,duel:2,pair:4,wild1:2,wild2:2,trade:2}
+ const missing=new Map(),games=new Map(),modes={friend:2,duel:2,pair:4,wild1:2,wild2:2,trade:2}
  function check(ok,msg='Acción inválida.'){if(!ok)throw Error(msg)}
  function number(n,max,min=0){check(Number.isInteger(n)&&n>=min&&n<=max);return n}
  function monster(m){
@@ -52,6 +52,11 @@ function firebaseArena(users, deals, positions={}){
  }
  async function maintain(){
   for(const [id,g] of games){
+   if(!users[id]&&g.phase==='battle'){
+    if(!missing.has(id))missing.set(id,Date.now())
+    if(Date.now()-missing.get(id)<25000&&Date.now()<g.until)continue
+   }
+   missing.delete(id)
    if(users[id]!==g.members[id]){
     if(g.phase!=='end')await stop(g,'Un jugador salió.')
     games.delete(id)

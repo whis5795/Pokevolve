@@ -152,6 +152,11 @@ const valley=(()=>{
   towns.push(town);settlements.push(town);register(town)
   for(const o of services)sites.push({...o,x:x+o.x,y:y+o.y})
  }
+ // Las dos casas del sur de cada localidad tienen puertas utilizables.
+ for(const [i,town] of towns.entries())for(const sign of [-1,1]){
+  const resident=(i+(sign===1?1:0))%3
+  sites.push({x:town.x+sign*6,y:town.y+8,name:['Casa de la guía','Taller de piedra','Casa del correo'][resident],kind:'lodge',resident})
+ }
  const hiddenPlaces=[]
  function secret(x,y,style){
   const id=hiddenPlaces.length,temple=style===0
@@ -443,8 +448,8 @@ const valley=(()=>{
     r(15,-51,9,23,ink);r(17,-49,5,15,'#ad6954')
     for(let j=0;j<18;j++){
      const w=25+floor(j*.7)
-     r(-w,-46+j,2*w,2,j%5===0?'#2a4856':'#387377')
-     r(-w+1,-46+j,w,1,j%5===1?'#9fe4bd':'#5daa99')
+     r(-w,-46+j,2*w,2,j%5===0?'#2a4856':['#387377','#b45763','#5461a4'][s])
+     r(-w+1,-46+j,w,1,j%5===1?'#ffe4b2':['#5daa99','#e78979','#949be0'][s])
     }
     r(-36,-28,72,4,ink);r(-34,-27,68,1,gold)
     for(const x of [-18,18]){
@@ -1436,7 +1441,7 @@ const valley=(()=>{
   const camp=AlbaJournal.book().camp
   if(camp)dot(camp,'#ff9a40',3)
   for(const o of localWild)dot(o,o.danger?'#ff6e42':'#fff9c2',o.danger?2:1)
-  for(const site of visibleSites)if(site.kind!=='chest')dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',chest:'#db9bff'})[site.kind],3)
+  for(const site of visibleSites)if(site.kind!=='chest')dot(site,({board:'#ffd966',center:'#ff605e',shop:'#60cdeb',bank:'#ffd260',lodge:'#acefbd',chest:'#db9bff'})[site.kind],3)
   drawArrows(rg,q=>69+2*(q.x-player.x),q=>69+2*(q.y-player.y),false)
   guide()
  }
@@ -1651,6 +1656,21 @@ const valley=(()=>{
     if(hidesPlayer)g.globalAlpha=.47
     g.drawImage(o.k==='chest'?chestArt(o.x,o.y):o.pic,x-56,y-68)
     if(hidesPlayer)g.globalAlpha=1
+    if(o.k==='lodge'||o.k==='shop'||o.k==='center'){
+     g.save();g.translate(x,y)
+     const hue=['#ffbf58','#75dfbc','#ee7479'][Math.abs(o.x+o.y)%3]
+     for(const side of [-1,1]){
+      g.fillStyle='#512e32';g.fillRect(side*12-2,-24,4,10)
+      g.fillStyle=hue;g.fillRect(side*12-3,-22,6,6)
+      g.fillStyle='#ffefb3';g.fillRect(side*12-2,-21,3,3)
+     }
+     if(AlbaCycle.index()===3){
+      const light=g.createRadialGradient(0,-8,2,0,-8,27)
+      light.addColorStop(0,'#ffe79077');light.addColorStop(1,'#ffeeaa00')
+      g.fillStyle=light;g.fillRect(-28,-36,56,56)
+     }
+     g.restore()
+    }
     if(o.k==='board')AlbaCycle.plaque(g,x,y)
     if(o.k==='fountain'){
      for(let i=0;i<10;i++){
@@ -2148,6 +2168,16 @@ const valley=(()=>{
   show('valley');fit();wander(0);controls();prev=performance.now();lastRadar=-1;updateRadar(prev)
   AlbaJournal.guide();draw(prev);persistAdventure()
   cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)
+  const invite=new URLSearchParams(location.hash.slice(1)),code=invite.get('sala')
+  if(!membership&&/^[A-HJ-NP-Z2-9]{6}$/.test(code||'')){
+   const seat=Number(invite.get('intercambio'))
+   history.replaceState(history.state,'',location.pathname+location.search)
+   $('multi46').click()
+   $('roomCode46').value=code
+   const trade=Number.isInteger(seat)&&seat>0&&seat<=6
+   if(trade)friends.stageTrade(seat)
+   $('message46').textContent=trade?'Invitación de intercambio. Comprueba el destinatario y la oferta antes de aceptar.':'Invitación recibida. Pulsa Unirse para entrar.'
+  }
  }
  function close(){
   if(modal===$('birth56')||modal===room&&friends.locked())return
@@ -2293,7 +2323,8 @@ const valley=(()=>{
    advSave.ruinFlags.push(o.key);persistAdventure();albaSound.cue('find')
    const chest=nearbySites(o.x,o.y).find(s=>s.seals)
    message(chest.seals.every(cleared)?'Los cristales abrieron el cofre':'Cristal activado · Falta uno')
-  }else if(o.kind==='chest')collect(o)
+  }else if(o.kind==='lodge'){pause();Horizons.open(o.resident)}
+  else if(o.kind==='chest')collect(o)
   else if(o.kind==='bank'||o.kind==='center')interior.enter(o.kind)
   else if(o.kind==='shop')openShop()
   else openAtlas()
@@ -2317,6 +2348,8 @@ const valley=(()=>{
   message('Busca un espacio libre.')
  }
  const friends=Friends.create({
+  joinCode(code){if(!membership&&!pending){$('roomCode46').value=code;sync('join')}},
+  code:()=>membership?.code,
   send(cmd){if(claimPending)throw Error('Espera a que termine la acción.');queued=cmd;if(!pending){clearTimeout(timer);sync()}},
   available:()=>!modal&&!editing&&!claimPending&&panel.classList.contains('on'),
   biome:()=>region().id,
@@ -2393,7 +2426,7 @@ const valley=(()=>{
  }
  function locationPacket(){
   return {x:round(player.x*100)/100,y:round(player.y*100)/100,dir:player.dir,heading:round(heading(player)*1000)/1000,
-   level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),...friends.routeData(),
+   level:playerRank(),state:friends.state(),quiet:friends.quiet(),ping:friends.ping(),chat:friends.chat(),...friends.routeData(),
    bike:!!advSave.bike,away:!!modal||!panel.classList.contains('on'),fighting:encounterKey}
  }
  let nextPacket=0
@@ -2409,7 +2442,7 @@ const valley=(()=>{
   const avatar=advSave.avatar
   const sprite=avatar.customActive!==false?avatar.customSprite||'':''
   const generation=epoch
-  const data={...session,action,look,sprite,name:avatar.name.slice(0,12),position:locationPacket(),
+  const data={...session,action,look,sprite,resume:action==='sync'&&!advSave.pending52&&!claimPending&&friends.canResume(),name:avatar.name.slice(0,12),position:locationPacket(),
    receive:peers=>{if(generation===epoch)receivePlayers(peers)}}
   if(window.POKE_FIREBASE?.databaseURL===null)throw Error('Falta configurar la URL de Realtime Database.')
   if(window.POKE_FIREBASE?.databaseURL){
@@ -2417,6 +2450,13 @@ const valley=(()=>{
    const result=await FirebaseParty.request(data)
    if(data.world)result.world=data.world
    return result
+  }
+  if(action==='join'||action==='create'){
+   try{
+    const key='alba-device-71'
+    if(!localStorage.getItem(key))localStorage.setItem(key,Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'))
+    data.client=localStorage.getItem(key)
+   }catch{}
   }
   if(action==='sync'){
    data.known=Object.fromEntries(visitors.map(p=>[p.id,p.revision]))
@@ -2449,9 +2489,15 @@ const valley=(()=>{
     }
     return result
    }catch(error){
-    if(action!=='sync'||stamp!==epoch||attempt>=3||!error.temporary)throw error
+    if(action==='sync'&&error.rejoin&&attempt===0&&friends.canResume()&&!advSave.pending52&&!claimPending){
+     $('message46').textContent='Recuperando tu plaza…'
+     await new Promise(resolve=>setTimeout(resolve,1400))
+     if(stamp!==epoch)throw error
+     continue
+    }
+    if(action!=='sync'||stamp!==epoch||attempt>=5||!error.temporary)throw error
     retries=attempt+1
-    $('online46').textContent='Reconectando · '+retries+'/3'
+    $('online46').textContent='Reconectando · '+retries+'/5'
     $('message46').textContent='Se interrumpió la conexión. Reintentando…'
     await new Promise(done=>setTimeout(done,350*2**attempt))
     if(stamp!==epoch)throw error
@@ -2491,6 +2537,7 @@ const valley=(()=>{
     if(result.granted)cmd.done(result.reward)
     else message(result.warning||'Acción cancelada. Vuelve a intentarlo.')
    }
+   if(result.resumed)message('Conexión recuperada. Revisa el turno antes de continuar.')
    if(result.changed){
     friends.clear()
     if(advSave.pending52)Friends.recover(()=>report())

@@ -1,14 +1,20 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V70
+POKÉMON EVOLVED · VALLE DE ALBA · V71
 
 INICIO
 Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, journal.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, vault.js, horizon.js, alba70.css, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
 
+NOVEDADES DE LA V71 · SALAS Y COMPAÑEROS
+
+En la sala, entra en Social para enviar frases, ver combates en curso y revisar tus tres últimas repeticiones. En Ajustes encontrarás los enlaces para compartir la sala o proponer un intercambio. Las dos personas deben confirmar la oferta. El anfitrión puede expulsar o bloquear y cada persona puede silenciar.
+
+Consulta NOVEDADES.md para localizar cada mejora. La presencia de amigos y la nube directa requieren las reglas que se describen en FIREBASE.md.
+
 NOVEDADES DE LA V70 · EXPLORAR ALBA
 
 Pulsa H en el valle o entra en Pausa → Explorar Alba. En Destinos puedes visitar las casas desde un pueblo y explorar las cuevas y las ruinas. Usa las flechas o toca una casilla libre. Examina las tres runas por orden y visita la escalera. Las ruinas desbloquean la Isla del Velo. Los nuevos pueblos se encuentran cerca de las coordenadas (74, −26), (−68, −44) y (22, 82) del indicador de pantalla.
 
-Circuito incluye ocho gimnasios, cinco pruebas de Liga y una Torre con plantas sucesivas. El panel Combates guarda el orden del equipo y ocho informes. En Compañeros puedes llevar un acompañante y jugar en el patio. Las monturas acuáticas y aéreas permiten cruzar el agua. Desmonta en tierra firme.
+Circuito incluye ocho gimnasios, cinco pruebas de Liga y una Torre con plantas sucesivas. El panel Combates guarda tres formaciones con acceso al PC y ocho informes. En Compañeros puedes llevar un acompañante y jugar en el patio. Las monturas acuáticas y aéreas permiten cruzar el agua. Desmonta en tierra firme.
 
 Cada estación dura cuatro días del juego. El clima cambia las condiciones de marcha. Entrenador permite comenzar los encargos diarios y semanales, elegir títulos y desbloquear talentos. Hogar y taller reúne el plano de construcción, la cocina, la huerta y las recetas. La huerta, la tienda y la comida avanzan con el reloj de exploración. Visita Mercado dentro de un pueblo para comerciar, vestirte o aceptar un envío. El nuevo panel del banco incluye metas, un historial y depósitos rápidos.
 

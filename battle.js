@@ -134,6 +134,11 @@ function resolve(){const st=[],A=G.acts,say=x=>st.push({k:'say',x}),me_=G.me;
  const swIn=(s,i,keep)=>{const om=cur(s),kb={b:om.b,sub:om.sub};rs(om);G.cur[s]=i;const m=cur(s);rs(m);if(keep){m.b={...kb.b};m.sub=kb.sub}st.push(snap(s));const f=G.f[s];if(f.sp&&!m.t.includes('FLY')&&!heldEffect(m).boots){hp(s,m,m.hp-Math.max(1,m.mhp*[0,1/8,1/6,1/4][f.sp]|0));say(`¡${m.n} fue herido por las púas!`);if(m.hp<=0)faint(s)}};
  if(G.ph=='rep'){for(const s of o)if(G.need[s])swIn(s,A[s].s);G.need.fill(0)}
  else{const pr=s=>A[s].item?10:A[s].s!=null?9:A[s].m>=0?(cur(s).mv[A[s].m].e.V||0):0;
+  if(G.ward&&cur(1).hp>0&&cur(1).hp*2<=cur(1).mhp){
+   G.ward=false
+   for(const k of ['d','p'])cur(1).b[k]=Math.min(6,cur(1).b[k]+1)
+   say('¡El guardián activa su coraza! Aumentan sus defensas.')
+  }
   const priorityBonus=actors.map(s=>heldEffect(cur(s)).lag?-1:heldEffect(cur(s)).quick&&rnd()<heldEffect(cur(s)).quick?1:0);o=o.filter(i=>cur(i).hp>0);o.sort((x,y)=>pr(y)-pr(x)||(pr(x)==9?x-y:priorityBonus[y]-priorityBonus[x]||spd(cur(y))-spd(cur(x))||(rnd()<.5?-1:1)));
   const setSt=(x,m,u,quiet)=>{if(m.st||m.hp<=0||m.t.includes(IM2[u])){if(!quiet)fail();return 0}m.st=u;if(u=='slp')m.sl=2+(rnd()*4|0);st.push({k:'st',s:x,u});say(`¡${m.n} ${SM[u]}!`);return 1};
   const fx=(mv,s,me,t,d,dmg)=>{let ok=0;for(const f of mv.e.fx){if(rnd()*100>=f.c)continue;

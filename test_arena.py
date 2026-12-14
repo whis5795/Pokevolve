@@ -138,6 +138,22 @@ class RoomTest(unittest.TestCase):
         arena.games[self.code, 1]['until'] = 0
         self.assertEqual(self.send(2)['phase'], 'end')
 
+    def test_moderation_and_public_board(self):
+        spectator = dict(self.clients[2], action='sync')
+        session = server.sync_room(spectator)['peers'][0]['session']
+        attempt = server.sync_room(dict(spectator, cmd=dict(op='moderate', session=session)))
+        self.assertIn('anfitrión', attempt['warning'])
+        self.uid = self.send(1, 'invite', mode='duel', peers=[2])['uid']
+        for i in (1, 2):
+            self.send(i, 'ready', pick=dict(id=1, lv=10, moves=['Placaje']))
+        state = server.sync_room(spectator)
+        self.assertIsNone(state['game'])
+        self.assertEqual(len(state['live']), 1)
+        for mon in state['live'][0]['team']:
+            self.assertEqual(set(mon), {'id', 'key', 'side', 'lv', 'hp', 'max'})
+        self.send(1, 'cancel')
+        self.assertEqual(server.sync_room(spectator)['live'], [])
+
     def test_modes(self):
         mon = dict(id=1,lv=10,moves=['Placaje'])
         for mode in ['duel','pair','wild1','wild2']:

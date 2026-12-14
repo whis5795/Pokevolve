@@ -51,7 +51,7 @@ const Horizons=(()=>{
  const seasons=['Primavera','Verano','Otoño','Invierno']
  const now=()=>Math.floor(advSave.worldMs/1000)
  const hash=s=>Array.from(String(s)).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,2166136261)
- const init=()=>({walk:0,badges:0,league:0,tower:0,peak:0,wins:0,skills:[],daily:{},logs:[],teams:[],history:[],medals:[],title:'Viajero',goods:{},jobs:{},pets:{},homes:{},clears:[],events:0,escorts:0,group:0,boss:0,steps:0})
+ const init=()=>({walk:0,badges:0,league:0,tower:0,peak:0,wins:0,skills:[],daily:{},replays:[],logs:[],teams:[],history:[],medals:[],title:'Viajero',goods:{},jobs:{},pets:{},homes:{},clears:[],events:0,escorts:0,group:0,boss:0,steps:0})
  let saveRef,past=[],friend,nextEvent=0,lastEco=0,band=[]
  function data(){
   if(saveRef!==advSave){
@@ -64,14 +64,22 @@ const Horizons=(()=>{
    if(x)for(const k of ['follow','ride','boost','event','crop','goal','food','home','camp','delivery','trophy','quest','floor','leagueBest','gift','wardrobe','ferry','mineAt','shop','base','task','streak','groupKey','board','favor'])if(Object.hasOwn(x,k))a[k]=x[k]
    advSave.alba70=a;past=[];friend=null;nextEvent=a.walk+55+rnd(45);band=[]
   }
-  return advSave.alba70
+  const a=advSave.alba70,d=Math.floor(Date.now()/86400000)
+  if(a.calendar!==d){
+   a.calendar=d
+   const w=Math.floor((d+3)/7)
+   for(const [id,stamp,start] of [['walk',d,Math.floor(a.walk)],['wins',d,a.wins],['events',w,a.events],['long',w,Math.floor(a.walk)],['group',w,a.group]]){
+    if(a.daily[id]?.stamp!==stamp)a.daily[id]={stamp,start,done:false}
+   }
+  }
+  return a
  }
  function sight(o,target,legal,dt){
   const dx=target.x-o.x,dy=target.y-o.y,len=Math.ceil(Math.hypot(dx,dy))
   if(len>12){o.trail70=null;o.lost70=0;return false}
   for(let i=1;i<len;i++)if(!legal(Math.round(o.x+i*dx/len),Math.round(o.y+i*dy/len),o.water)){
    o.lost70=(o.lost70||0)+dt
-   return !!o.trail70&&o.lost70<2.5&&!!o.alert
+   return !!o.trail70&&o.lost70<2.5&&(o.hunting||!!o.alert)
   }
   o.trail70={x:target.x,y:target.y};o.lost70=0;return true
  }
@@ -106,6 +114,11 @@ const Horizons=(()=>{
  function walk(d,x,y){
   const a=data();a.walk+=d
   if(!past.length||Math.hypot(x-past[0].x,y-past[0].y)>.45){past.unshift({x,y});past.length=Math.min(18,past.length)}
+  if(Math.floor((a.walk-d)/200)!==Math.floor(a.walk/200)&&a.follow&&a.pets[a.follow]){
+   const pet=a.pets[a.follow]
+   pet.joy=Math.max(0,pet.joy-3)
+   if(pet.joy>=50)pet.bond=Math.min(100,pet.bond+1)
+  }
   if(a.walk>=nextEvent&&!a.event&&valley.currentArea()){
    nextEvent=a.walk+95+rnd(95)
    a.event=['Caravana extraviada','Semillas al viento','Brote de cuarzo','Mensajero cansado'][rnd(4)]
@@ -154,7 +167,8 @@ const Horizons=(()=>{
    if(!o.pic)continue
    if(!['house','board','center','shop','bank'].includes(o.k)){
     g.fillStyle=['#dde976','#93c849','#ffba52','#e9fafc'][season()]
-    for(let j=0;j<4;j++)g.fillRect(x-9+j*5+Math.round(wind*2),y-17-j%2*4,3,2)
+    const bend=Math.hypot(x-p.x*T,y-p.y*T)<26?Math.sign(x-p.x*T)*4:0
+    for(let j=0;j<4;j++)g.fillRect(x-9+j*5+Math.round(wind*2)+bend,y-17-j%2*4+Math.abs(bend),3,2)
    }
    if(water(o.x,o.y+1)){
     g.save();g.translate(x+wind,y+8);g.scale(1,-.33);g.globalAlpha=.27;g.drawImage(o.pic,-56,-68);g.restore()
@@ -178,6 +192,7 @@ const Horizons=(()=>{
  function startFight(){
   stats={turns:0,hits:0,loss:0,damage:0,record:[]}
   if(!reducedFX())document.body.animate([{filter:'brightness(.55) saturate(.6)'},{filter:'none'}],{duration:420})
+  return challenge?.kind==='boss'
  }
  function log(events){
   if(!stats)return
@@ -216,12 +231,12 @@ const Horizons=(()=>{
   if(b.kind==='gym')a.badges++
   if(b.kind==='league')a.league++
   if(b.kind==='tower'){a.tower++;a.peak=Math.max(a.peak,a.tower)}
-  if(b.kind==='boss'){a.boss++;a.board=day()}
+  if(b.kind==='boss'){a.boss++;a.board=day();a.goods.ore=(a.goods.ore||0)+3}
   if(b.kind==='isle')a.trophy=true
   if(b.kind==='dungeon')a.clears.push(b.id)
   return 'Victoria · '+b.name
  }
- function open(){
+ function open(houseIndex){
   const {el,body,dlg,btn,say,name,head}=AlbaUI.modal('Explorar Alba')
   const a=data(),s=advSave,town=valley.town(),area=valley.currentArea()
   ensurePartyIds()
@@ -302,21 +317,33 @@ const Horizons=(()=>{
    if(a.league<5)button(box,['Aire','Metal','Mente','Tierra','Campeona'][a.league]+' · Nv. '+(60+a.league*5),()=>fight('league','Liga '+(a.league+1),60+a.league*5,5,['FLY','STE','PSY','GRO',null][a.league]),a.badges>=8)
    button(box,'Torre infinita · Planta '+(a.tower+1),()=>fight('tower','Planta '+(a.tower+1),80+Math.floor(a.tower/2),Math.min(6,3+Math.floor(a.tower/4))),a.league>=5)
    text(box,'Récord de la Torre · '+a.peak+' plantas. Una derrota reinicia la racha.')
-   const world=section('Guardián errante · '+seasons[season()],'Cada día del valle aparece un rival de élite fuera de los pueblos.')
+   const world=section('Guardián errante · '+seasons[season()],'Cada día del valle aparece un rival de élite en el campo. Si empieza un turno con la mitad de sus PS o menos, sube ambas defensas una sola vez. Premio extra de 3 minerales.')
    button(world,a.board===day()?'Derrotado hoy':town?'Sal al campo para desafiarlo':'Desafiar · Nv. '+Math.min(100,Math.max(...s.party.map(m=>m.lv))+5),
     ()=>fight('boss','Guardián '+day(),Math.max(...s.party.map(m=>m.lv))+5,1,types[season()]),!town&&a.board!==day())
   }
   function records(){
    title('Formaciones e informes')
-   const team=section('Orden del equipo','Guarda hasta tres formaciones. Solo se ordenan compañeros que estén en el equipo actual.')
+   const team=section('Formaciones','Guarda tres equipos. Al aplicar una formación, los miembros que sobren pasarán al PC y se recuperarán los que falten.')
    for(let i=0;i<3;i++){
     const row=pair(team)
     button(row,'Guardar '+(i+1),()=>{a.teams[i]=s.party.map(m=>m.uid);update(records,'Formación guardada.')})
     const saved=a.teams[i]
     button(row,'Usar '+(i+1),()=>{
-     const order=saved.map(id=>s.party.find(m=>m.uid===id))
+     const reserve=s.boxes.flat().filter(Boolean)
+     const order=saved.map(id=>s.party.find(m=>m.uid===id)||reserve.find(m=>m.uid===id))
      if(!order.every(Boolean)||new Set(order).size!==order.length)return say('Faltan miembros de esta formación.')
-     s.party=[...order,...s.party.filter(m=>!order.includes(m))];update(records,'Formación aplicada.')
+     if(order.length>6||!order.some(m=>makeStoryMon(m).hp))return say('Se necesita un compañero consciente.')
+     const next=s.boxes.map(box=>box.map(m=>order.includes(m)?null:m))
+     for(const m of s.party.filter(m=>!order.includes(m))){
+      const box=next.find(b=>b.length<64||b.some(x=>x==null))
+      if(!box)return say('No hay espacio suficiente en el PC.')
+      const index=box.findIndex(x=>x==null)
+      box[index<0?box.length:index]=m
+     }
+     const old={party:s.party,boxes:s.boxes}
+     s.party=order;s.boxes=next
+     if(!persistAdventure()){Object.assign(s,old);return say('No se pudo guardar el equipo.')}
+     update(records,'Formación aplicada. Los demás esperan en el PC.')
     },Array.isArray(saved))
    }
    text(team,s.party.map(m=>D[m.id-1][0]).join(' · '))
@@ -336,8 +363,6 @@ const Horizons=(()=>{
     ['walk',d,'Explora el valle',Math.floor(a.walk),120,150],['wins',d,'Gana combates',a.wins,2,250],
     ['events',w,'Ayuda en eventos',a.events,4,500],['long',w,'Recorre caminos',Math.floor(a.walk),1800,900],
     ['group',w,'Completa rutas en grupo',a.group,2,700]]){
-    const q=a.daily[id]
-    if(!q||q.stamp!==stamp)a.daily[id]={stamp,start:count,done:false}
     const item=a.daily[id],progress=clamp(count-item.start,0,goal)
     text(jobs,(stamp===w?'Semana':'Hoy')+' · '+label+' · '+progress+'/'+goal)
     button(jobs,item.done?'Cobrado':'Cobrar '+gold+' ₽',()=>{if(!item.done){item.done=true;s.money+=gold;update(missions,'Recompensa cobrada.')}},progress>=goal&&!item.done)
@@ -687,7 +712,8 @@ const Horizons=(()=>{
    const history=section('Últimos movimientos','Se registran las operaciones a partir de esta versión.')
    for(const line of a.history)text(history,line)
   }
-  home()
+  if(Number.isInteger(houseIndex)&&town)explore('house',houseIndex)
+  else home()
  }
  function ledger(line){
   const a=data()

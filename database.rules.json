@@ -3,6 +3,20 @@
     ".read": false,
     ".write": false,
     "pokevolve": {
+      "friends71": {
+        "$owner": {
+          ".write": "auth != null && auth.uid === $owner",
+          "$friend": {
+            ".read": "auth != null && auth.uid === $friend",
+            ".validate": "newData.hasChild('online')",
+            "online": {".validate": "newData.val() === true"},
+            "code": {".validate": "newData.isString() && newData.val().matches(/^[A-HJ-NP-Z2-9]{6}$/)"},
+            "trade": {".validate": "newData.isBoolean()"},
+            "sent": {".validate": "newData.isNumber()"},
+            "$other": {".validate": false}
+          }
+        }
+      },
       "vault70": {
         "$id": {
           ".read": "auth != null && $id.matches(/^[a-f0-9]{64}$/)",

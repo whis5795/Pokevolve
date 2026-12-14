@@ -314,7 +314,13 @@ const interior=(()=>{
   const bike=playerRank()>=STORY_ITEMS.bike.level&&!advSave.ownsBike
   return [...(bike?['bike']:[]),...(playerRank()>=3?['rod']:[]),...unlocks.slice(0,end).reverse(),...basic]
  }
- function price(k){return mode==='buy'?STORY_ITEMS[k].price:sellUnit(k)}
+ function price(k){
+  const base=mode==='buy'?STORY_ITEMS[k].price:sellUnit(k)
+  const region=valley.towns().indexOf(valley.town())
+  if(region<=0||k==='bike'||k==='rod'||!base)return base
+  const delta=((region+k.charCodeAt(0))%5-2)*.05
+  return Math.max(1,Math.round(base*(1+delta)))
+ }
  function maxUnits(k){
   if(k==='bike')return mode==='buy'&&!advSave.ownsBike&&playerRank()>=STORY_ITEMS.bike.level&&advSave.money>=price(k)?1:0
   const bag=advSave.bag[k]||0

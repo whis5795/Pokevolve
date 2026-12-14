@@ -99,6 +99,10 @@ const albaSound=(()=>{
   if(AC.createStereoPanner){
    out=AC.createStereoPanner();out.pan.value=call?state.pan:Math.random()*1.2-.6;out.connect(sfxBus)
   }
+  if($('weather68').textContent==='Lluvia'){
+   air(2250,2.3,.043,now,out,.35)
+   for(let j=0;j<6;j++)glide(1150+j*43,600,.13,.011,now+j*.31,out)
+  }
   if(call){
    const base=220+(state.species*97)%630
    glide(base,base*1.9,.18,.075,now,out,'triangle')
