@@ -21,3 +21,11 @@ El anfitrión procesa las acciones de combate. Juega con amigos de confianza. Lo
 La tala compartida y la sincronización de los Pokémon del mapa requieren salas Firebase. La sala parte de los árboles talados del creador. El nuevo anfitrión conserva el último estado recibido. Al salir, cada partida conserva sus propias talas.
 
 Para usar el servidor local anterior deja databaseURL vacía en firebase-config.js y consulta SERVIDOR.md.
+
+## Copias cifradas desde la v70
+
+La rama nueva `pokevolve/vault70` de database.rules.json necesita publicarse en Realtime Database para habilitar las copias directas. Actualizar los archivos de GitHub Pages no modifica los permisos del servidor. Conserva las reglas de otras aplicaciones. El historial local y las carpetas sincronizadas funcionan de forma independiente.
+
+Cada ranura vinculada guarda una clave aleatoria de 256 bits en ese perfil. La dirección de la copia es el SHA-256 de la clave. El navegador cifra la partida con AES-GCM y un vector nuevo en cada escritura. Firebase almacena texto cifrado y número de revisión. Conocer la dirección permite leer el texto cifrado y reemplazarlo con una revisión posterior si se tiene sesión anónima. Mantén privados tanto la clave como la dirección. La clave viaja entre tus dispositivos solo si tú la copias. Desvincular un dispositivo elimina la asociación local y conserva la copia remota.
+
+Selecciona una única partida por clave. Guarda la clave antes de cambiar de dispositivo. En el otro perfil elige Partidas, Copias y nube, introduce la clave y recupera la revisión antes de jugar. La subida se programa tras un guardado y puede interrumpirse al cerrar la pestaña. Usa Sincronizar ahora y confirma la revisión antes de cambiar de equipo. Una revisión más reciente impide la sobrescritura automática. Si usas una carpeta sincronizada, espera a que el proveedor termine de copiar el archivo antes de cambiar de dispositivo. La resolución de escrituras simultáneas de archivos depende del proveedor.

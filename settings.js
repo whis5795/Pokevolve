@@ -23,11 +23,16 @@ const AlbaSettings=(()=>{
  ${range('fov56','Campo de visión · FOV','Un ángulo mayor muestra más paisaje.',55,105,5,'degrees56')}
  ${range('sense57','Sensibilidad de cámara','Controla cuánto giras al deslizar o usar las flechas.',25,200,5,'senseVal57')}
  <label><span>Calidad gráfica<small>Elige Baja para mejorar la fluidez.</small></span><select id="quality57"><option value="low">Baja</option><option value="medium">Media</option><option value="high">Alta</option></select></label>
+ ${row('eco','Ahorro de batería','Limita los fotogramas, la resolución y la memoria del mapa.')}
+ ${row('advanced','Gráficos avanzados','Sombras, reflejos, huellas, vegetación y clima en la vista clásica.')}
  </section>
  <section data-section="controls"><h3>Exploración</h3>
  ${row('tap57','Caminar al tocar','Elige un destino en la vista clásica.')}
  ${row('hide57','Ocultar controles de movimiento','Esconde el joystick y el botón de correr.')}
  ${row('coords57','Mostrar coordenadas','Consulta tu posición bajo el nombre de la zona.')}
+ ${row('gamepad','Mando','Stick o cruceta para andar · A interactuar · B volver · X mapa · Y bici · LB correr · Start pausa.')}
+ ${range('touchScale','Tamaño de botones','Controles táctiles de exploración.',75,130,5,'size70')}
+ ${range('touchAlpha','Opacidad','Ajusta la visibilidad del mando táctil.',35,100,5,'alpha70')}
  <button id="layout46">Organizar botones en pantalla</button>
  <p id="helpPC46">WASD para moverte · E para interactuar · Mayús para correr · Esc para volver</p>
  </section>
@@ -59,6 +64,7 @@ const AlbaSettings=(()=>{
   $('first54').checked=CFG.firstPerson
   valley.angleControls()
   for(const [id,key,fn] of [
+   ...['eco','advanced','gamepad'].map(k=>[k,k,v=>{CFG[k]=v;saveCfg();valley.fit()}]),
    ['rear61','rearCamera',v=>{CFG.rearCamera=v;saveCfg()}],
    ['coords57','coordinates',valley.setCoordinates],['tap57','tapMove',v=>valley.setMovement('tapMove',v)],
    ['hide57','hideMovement',v=>valley.setMovement('hideMovement',v)],
@@ -67,6 +73,7 @@ const AlbaSettings=(()=>{
    $(id).checked=!!CFG[key];$(id).onchange=e=>fn(e.target.checked)
   }
   for(const [id,key,out,fn] of [
+   ...[['touchScale','size70'],['touchAlpha','alpha70']].map(([k,out])=>[k,k,out,v=>{CFG[k]=v;saveCfg();valley.fit()}]),
    ['cam47','zoom','camVal',valley.setZoom],['fov56','fov','degrees56',valley.setFov],
    ['sense57','sensitivity','senseVal57',v=>{CFG.sensitivity=v;saveCfg()}],
    ['music57','music','musicVal',v=>volumeChange('music',v)],['sfx57','sfx','sfxVal',v=>volumeChange('sfx',v)]

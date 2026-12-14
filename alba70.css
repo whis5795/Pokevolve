@@ -1,0 +1,36 @@
+#valley #pauseCard58{max-height:94dvh;overflow-y:auto;touch-action:pan-y}
+#pauseCard58 .more70,.pair70{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#valley #pauseCard58 #hub70,.al70 button.primary70{background:#92e4bf;color:#103344;border-color:#b2f5d8}
+#hud46>button{scale:var(--size70,1);opacity:var(--alpha70,1)}
+dialog.al70{color:#fff8e6;background:#102f3d;border:1px solid #78a9aa;box-shadow:0 10px 50px #061421aa;border-radius:21px;width:min(94vw,630px);padding:0;max-height:93dvh;margin:auto;font:500 15px/1.45 system-ui;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;color-scheme:dark;user-select:text}
+dialog.al70::backdrop{background:#031825a6;backdrop-filter:blur(4px)}
+.al70 *{box-sizing:border-box}
+.al70 header{position:sticky;z-index:2;top:0;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(115deg,#205464,#163e4b);padding:13px 16px;gap:8px}
+.al70 h2,.al70 h3,.al70 p{margin:0}
+.al70 h2{font:800 21px/1.25 system-ui;color:#ffdc91}
+.al70 h3{font:750 16px system-ui;color:#ffe4aa}
+.al70 small,.al70 p{font:500 13px/1.45 system-ui;color:#c1e5e2;display:block;overflow-wrap:anywhere}
+.al70 main,.al70 section{display:grid;gap:10px;min-width:0;align-content:start;padding:15px}
+.al70 section{background:#0b2431;border:1px solid #30535e;padding:12px;border-radius:14px}
+.al70 :is(button,select,input){font:700 14px/1.3 system-ui;letter-spacing:normal;color:#eefbf2;background:#204658;border-radius:11px;padding:10px;min-height:42px;min-width:0;white-space:normal;border:1px solid #507780;cursor:pointer;touch-action:manipulation}
+.al70 input{background:#fff5d9;color:#153346;user-select:text;cursor:text}
+.al70 button:disabled{opacity:.48;cursor:default}
+.al70 button:hover:not(:disabled),.al70 button:focus-visible,.al70 [aria-pressed=true]{border-color:#ffdb96;box-shadow:inset 0 0 0 1px #ffdb96}
+.al70 button small{margin-top:4px}
+.al70 .msg70{color:#ffdb90;position:sticky;bottom:0;background:#143542;padding:8px 14px;border-top:1px solid #41636c;z-index:1}
+.al70 .msg70:empty{display:none}
+.al70 canvas{max-width:100%;height:auto;image-rendering:pixelated;justify-self:center;border-radius:12px;touch-action:none}
+.al70 progress{width:100%;accent-color:#79ddb7}
+.al70 b{color:#afe6cb}
+.al70 input[type=range]{width:100%}
+@media(max-width:460px){.al70 main{padding:10px}.al70 :is(button,select){font-size:13px;padding:8px}.al70 header{padding:10px}.al70 h2{font-size:18px}}
+.al70 .vista70{background:linear-gradient(160deg,#255e68,#164052);border-color:#467579}
+.al70 .vista70 h3{font-size:19px}
+.al70 .pair70>button:has(small){min-height:72px;text-align:left}
+.al70 summary{cursor:pointer;color:#a6e4c9;padding:8px 0}
+.al70 .house70{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;background:#855945;border:7px solid #66443c;border-top:14px solid #ab6a46;border-radius:7px}
+.al70 .house70 button{aspect-ratio:1;padding:0;border-radius:0;min-height:0;font-size:clamp(14px,5vw,26px);background:#d69564;border:0;box-shadow:inset 0 -3px #b77752}
+.al70 .house70 button:nth-child(3n+2){background:#e6ad74}
+.al70 .evening70{filter:brightness(.63) hue-rotate(-27deg)}
+.al70 .dpad70{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.al70 .dpad70 button{font-size:20px}

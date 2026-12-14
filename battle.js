@@ -73,14 +73,52 @@ function moveAvailable(m,v){
  const h=heldEffect(m)
  return v.pp>0 && m.dis?.n!==v.n && !(h.vest&&!v.p&&!v.e.f) && !(h.choice&&m.choiceMove&&m.choiceMove!==v.n)
 }
+// Valoración basada en información visible, sin consultar las órdenes del otro bando.
+function tactic(m,d,v){
+ const effect=v.e||{},accuracy=Math.min(1,(v.a||100)/100),type=eff(v.t,d.t)
+ const sp=SPE.includes(v.t),attack=(sp?m.s.spa:m.s.atk)*stg(m,sp?'s':'a')
+ const defense=(sp?d.s.spd:d.s.def)*stg(d,sp?'p':'d')
+ let dmg=v.p?((2*(m.lv||50)/5+2)*v.p*attack/Math.max(1,defense)/50+2)*type*(m.t.includes(v.t)?1.5:1)*.925:0
+ if(!sp&&m.st==='brn')dmg*=.5
+ if(effect.f||effect.O)dmg=type?Math.min(d.hp,m.lv||50):0
+ if(v.p&&!type)return 0
+ const fast=effect.V>0||spd(m)>=spd(d)
+ let value=Math.min(dmg,d.hp)/d.mhp*100+(dmg>=d.hp?(fast?95:47):0)
+ if(effect.K||effect.R)value*=.64
+ if(effect.Q)value*=.87
+ if(effect.D)value+=Math.min(12,(1-m.hp/m.mhp)*30)
+ if(effect.Hp||effect.Rest)value+=m.hp/m.mhp<.42?(effect.Rest?25:47):m.hp/m.mhp<.65?13:0
+ for(const f of effect.fx||[]){
+  const chance=(f.c??100)/100
+  if(f.st&&!d.st&&!d.t.includes(IM2[SL[f.st]])&&(f.st!=='C'||!d.cf))value+=chance*(f.st==='S'?33:f.st==='L'?(fast?11:0):18)
+  if(f.k&&Math.abs((f.w==='u'?m:d).b[f.k]||0)<3)value+=chance*Math.abs(f.n||1)*9*(m.hp/m.mhp)
+ }
+ return value*accuracy
+}
 function chooseAttack(m,d){
  let best=-1,score=-1
  m.mv.forEach((v,k)=>{
   if(!moveAvailable(m,v))return
-  const value=(v.p||(v.e.f||v.e.O?60:35))*eff(v.t,d.t)*(m.t.includes(v.t)?1.5:1)*(.6+rnd()*.6)
+  const value=tactic(m,d,v)*(.95+rnd()*.10)
   if(value>score){best=k;score=value}
  })
  return best
+}
+function rivalAction(){
+ const d=cur(0),m=cur(1)
+ const rate=a=>{
+  const power=Math.max(0,...a.mv.filter(v=>moveAvailable(a,v)).map(v=>tactic(a,d,v)))
+  return power+12*a.hp/a.mhp-10*Math.max(...d.t.map(t=>eff(t,a.t)))
+ }
+ const candidates=G.tm[1].map((a,s)=>({a,s})).filter(r=>r.a.hp>0&&r.a!==m)
+ const next=candidates.sort((a,b)=>rate(b.a)-rate(a.a))[0]
+ if(G.ph==='rep')return {s:next?.s??G.tm[1].findIndex(a=>a.hp>0)}
+ if(G.switchDelay>0)G.switchDelay--
+ else if(next&&!m.sub&&!m.trap&&rate(m)<9&&rate(next.a)>rate(m)+27){
+  G.switchDelay=3
+  return {s:next.s}
+ }
+ return {m:chooseAttack(m,d)}
 }
 function resolve(){const st=[],A=G.acts,say=x=>st.push({k:'say',x}),me_=G.me;
  const snap=s=>({k:'sw',s,i:G.cur[s],hp:cur(s).hp,u:cur(s).st,x:G.sides?`Entra en combate ${cur(s).n}.`:s===me_?`¡Adelante, ${cur(s).n}!`:`El rival envía a ${cur(s).n}.`});

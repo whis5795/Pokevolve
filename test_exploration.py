@@ -63,6 +63,76 @@ class ExplorationTest(unittest.TestCase):
     def tearDown(self):
         self.assertFalse(self.errors)
 
+    def test_horizons_caves_and_controls(self):
+        page = self.page
+        page.locator('#avatarGo').click()
+        page.keyboard.press('h')
+        root = page.locator('dialog.al70')
+        root.get_by_text('Destinos', exact=False).first.click()
+        root.get_by_text('Entrar en la cueva').click()
+        root.locator('canvas').wait_for()
+        self.assertTrue(page.evaluate("""() => {
+            for(let i=0;i<100;i++){
+                const map=Horizons.layout('test'+i),q=[[1,1]],seen=new Set()
+                for(const [x,y] of q){
+                    const k=x+y*15
+                    if(seen.has(k)||!map.grid[y][x])continue
+                    seen.add(k)
+                    q.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])
+                }
+                if(![...map.stones,map.ore,{x:13,y:9}].every(o=>seen.has(o.x+15*o.y)))return false
+            }
+            return true
+        }"""))
+        root.locator('header').get_by_text('Cerrar').click()
+        page.locator('#resume45').click()
+        page.bring_to_front()
+        page.evaluate("""() => {
+            window.pad={buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,1]}
+            Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+            window.initialY=advSave.position.y
+            Gamepad70.start()
+        }""")
+        page.wait_for_function('advSave.position.y>initialY+.4')
+        page.evaluate('pad.axes[1]=0;pad.buttons[9].pressed=true')
+        page.locator('#pauseCard58').wait_for()
+
+    def test_history_and_encryption(self):
+        p = self.page
+        p.locator('#avatarGo').click()
+        p.locator('#multi46').wait_for()
+        self.assertTrue(p.evaluate("""async()=>{
+            const raw=JSON.stringify(advSave)
+            const secret='m'.repeat(43)
+            const e=await Vault.encode(secret,raw)
+            if(e.body.includes(advSave.avatar.name)||raw!==await Vault.decode(secret,e.body))return false
+            try{await Vault.decode('w'.repeat(43),e.body);return false}catch{}
+            await Vault.snapshot(adventureSlot,raw)
+            localStorage.setItem(adventureStorageKey(),'broken')
+            toTitle();openAdventureSlots()
+            return true
+        }"""))
+        p.locator('#adventureSlots').get_by_text('COPIAS Y NUBE').first.click()
+        p.on('dialog', lambda d: d.accept())
+        p.get_by_text('Restaurar ·', exact=False).first.click()
+        p.locator('#adventureSlots').get_by_text('CONTINUAR').first.click()
+        self.assertEqual(p.evaluate('advSave.avatar.name'), 'Alba')
+
+    def test_gym_and_persistent_medal(self):
+        p = self.page
+        p.locator('#avatarGo').click()
+        p.evaluate("""()=>{CFG.reduceFlashes=true;CFG.tx=2;advSave.party[0].lv=100;advSave.party[0].moves=['Rapidez']}""")
+        p.keyboard.press('h')
+        p.locator('.al70').get_by_text('Circuito',exact=False).click()
+        p.get_by_text('Hoja · Nv.',exact=False).click()
+        p.locator('#mn').get_by_text('LUCHA').click()
+        for _ in range(2):
+            if p.locator('#mn .battle-move').count():
+                p.locator('#mn .battle-move').first.click()
+        p.locator('#summary37').wait_for()
+        self.assertEqual(p.evaluate('loadAdventure().alba70.badges'), 1)
+        self.assertGreater(p.evaluate('advSave.alba70.logs[0].damage'), 0)
+
     def test_editor(self):
         for width, height in [(320, 568), (390, 844), (844, 390), (1180, 757)]:
             self.page.set_viewport_size(dict(width=width, height=height))

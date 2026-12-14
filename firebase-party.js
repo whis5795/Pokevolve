@@ -273,6 +273,22 @@ function createFirebaseParty(connector){
   const {deals}=await ready()
   return await deals.cancel(pending.key)?pending.incoming:null
  }
- return {request,move,recover:pending=>timeout(recover(pending))}
+ async function vault(id,entry){
+  if(!window.POKE_FIREBASE?.databaseURL)throw Error('Este servidor no tiene Firebase. Usa un archivo sincronizado.')
+  const {db,ref}=await timeout(ready())
+  const dest=ref('vault70/'+id)
+  try{
+   if(!entry)return (await timeout(db.get(dest))).val()
+   const result=await timeout(db.runTransaction(dest,old=>{
+    if(old&&old.rev!==entry.rev-1)return
+    return entry
+   },{applyLocally:false}))
+   if(!result.committed)throw Error('Otra partida cambió en la nube. Recupera la versión nueva desde Partidas.')
+  }catch(e){
+   if(/permission/i.test(e.message))throw Error('Firebase aún no permite guardar aquí. Usa el historial o vincula un archivo sincronizado.')
+   throw e
+  }
+ }
+ return {request,move,vault,recover:pending=>timeout(recover(pending))}
 }
 const FirebaseParty=createFirebaseParty()

@@ -274,7 +274,11 @@ const Friends=(()=>{
      else Object.assign(trail,route[trail.step],{step:trail.step+1,here:0})
     }
    }
-   if(joined&&trail?.done&&!wasDone)api.message('¡Ruta completada en equipo!')
+   if(joined&&trail?.done&&!wasDone){
+    const data=Horizons.data()
+    if(data.groupKey!==joined){data.groupKey=joined;data.group++;persistAdventure()}
+    api.message('¡Ruta completada en equipo!')
+   }
   }
   function trailClick(){
    if(hostId===me){

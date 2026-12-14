@@ -505,6 +505,8 @@ const interior=(()=>{
      $('total50').textContent='No se pudo guardar. Operación cancelada.'
      return
     }
+    Horizons.ledger((deposit?'Depósito':'Retiro')+' · '+(k?label(k)+' ×'+n:coins(n)))
+    persistAdventure()
     closeOrder(false);render(true);refreshQuickItems()
     const next=[...list.querySelectorAll('button')].find(b=>b.dataset.asset===k&&!b.disabled)||$(deposit?'in62':'out62')
     next.focus({preventScroll:true})

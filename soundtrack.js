@@ -4,6 +4,8 @@ const albaSound=(()=>{
  const major=[0,2,4,5,7,9,11],minor=[0,2,3,5,7,8,10],dorian=[0,2,3,5,7,9,10],lydian=[0,2,4,6,7,9,11]
  const score=(title,bpm,key,scale,lead,roots,phrases,beat,arp)=>({title,bpm,key,scale,lead,roots,phrases,beat,arp})
  const tracks={
+  cavern70:score('Campanas de sal',80,52,minor,'harp',[1,4,6,5,1,4,6,7],
+   ['10508030','40301000','60805030','50200000','30501030','40206000','60503010','70205000'],'H...K...',[0,2,4,2]),
   town:score('Faroles al amanecer',103,60,major,'piano',[1,3,4,5,6,2,5,1],
    ['30565230','20702350','40608650','20705200','60875630','40203460','50709270','80305100'],'K...S.H.',[0,2,1,2]),
   plains:score('Cometas de papel',119,62,major,'flute',[1,5,6,4,2,3,4,5],
@@ -129,11 +131,13 @@ const albaSound=(()=>{
   sfxBus.gain.setTargetAtTime(document.hidden?0:CFG.sfx/100*.55,now,.06)
   if(document.hidden){nextMusic=now;return}
   const state=window.valleyAudio?.()
-  const scene=state?(state.pursuit?'chase':landscapes[state.biome]||'plains'):
+  const cavern=/Cueva|Ruinas del reloj/.test(document.body.dataset.alba70||'')
+  const scene=cavern?'cavern70':state?(state.pursuit?'chase':landscapes[state.biome]||'plains'):
    $('indoor50').classList.contains('on')?$('indoor50').dataset.kind:
    storyBattle||encounterBusy?'battle':advSave&&!$('s_title').classList.contains('on')?musicScene==='chase'?'plains':landscapes[advSave.trip]||'town':'title'
   if(state&&!ambientAt)ambientAt=now+3
-  ambient(state,scene,now)
+  if(cavern&&now>=ambientAt&&CFG.sfx){glide(890,430,.22,.035,now,sfxBus);ambientAt=now+2.4}
+  else if(!cavern)ambient(state,scene,now)
   if(candidate!==scene){candidate=scene;since=now}
   const switchNow=!musicScene||!state||scene==='chase'||musicScene==='chase'||now-since>.38
   if(musicScene!==scene&&switchNow){
