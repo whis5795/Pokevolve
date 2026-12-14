@@ -1,8 +1,19 @@
-POKÉMON EVOLVED · VALLE DE ALBA · V67
+POKÉMON EVOLVED · VALLE DE ALBA · V68
 
 INICIO
-Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
+Extrae todo el ZIP. Para jugar en solitario puedes abrir index.html manteniendo en la misma carpeta battle.js, items.js, fishing.js, journal.js, cycle.js, pc.js, settings.js, menus.js, firebase-config.js, firebase-arena.js, firebase-party.js, alba.css, overworld.js, soundtrack.js, interiors.js, interiors.css, friends.js y friends.css.
 Para jugar con amigos, abre la versión web. Consulta FIREBASE.md para configurar Firebase Spark.
+
+NOVEDADES DE LA V68
+Abre el Diario desde el menú de pausa o con J. La guía de Primeros pasos aparece al crear una aventura. Puedes activarla u ocultarla en el Diario hasta cobrar la primera recompensa. Escape vuelve al valle.
+
+Cada uno de los 15 biomas tiene cuatro objetivos. Recorre 100 casillas, visita la zona en dos franjas del día, observa tres especies en combates salvajes individuales y captura una. Cada investigación completa entrega 500 ₽ una sola vez al pulsar Cobrar. Hay cinco misiones adicionales de exploración, clima, guardianes y juego en grupo. La distancia en compañía se suma al desplazarte fuera de los pueblos a menos de ocho casillas de otro jugador.
+
+En el Atlas puedes resaltar un bioma y consultar su progreso. Las fichas de la Pokédex muestran los requisitos de evolución y los hábitats que hayas registrado en esta partida. Usa sus filtros para localizar especies vistas o pendientes de capturar. Las partidas anteriores conservan la colección y empiezan a registrar nuevos encuentros desde esta versión.
+
+El clima cambia con la zona y la franja del día. Se registra al explorar fuera de los pueblos. Los efectos ambientales se simplifican con gráficos bajos o movimiento reducido. El clima de exploración no modifica las reglas de combate.
+
+Con tres unidades de madera puedes montar una tienda personal desde el Diario, en un terreno libre y seco fuera de pueblos y ruinas. Aparece en el Atlas y en el minimapa. Acércate para descansar o recogerla y recuperar la madera. El descanso restaura al equipo y al entrenador una vez por día de juego, aunque cambies de lugar la tienda. Durante una persecución no puedes acampar.
 
 COMBATE Y EQUIPO
 Los nuevos compañeros empiezan con uno o dos ataques. A partir del nivel 6 aprenden técnicas según sus tipos. La mochila muestra ambos tipos cuando corresponda. Los movimientos que ya guardaste se conservan.
