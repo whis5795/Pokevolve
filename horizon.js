@@ -51,7 +51,7 @@ const Horizons=(()=>{
  const seasons=['Primavera','Verano','Otoño','Invierno']
  const now=()=>Math.floor(advSave.worldMs/1000)
  const hash=s=>Array.from(String(s)).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,2166136261)
- const init=()=>({walk:0,badges:0,league:0,tower:0,peak:0,wins:0,skills:[],daily:{},replays:[],logs:[],teams:[],history:[],medals:[],title:'Viajero',goods:{},jobs:{},pets:{},homes:{},clears:[],events:0,escorts:0,group:0,boss:0,steps:0})
+ const init=()=>({frontier:{},walk:0,badges:0,league:0,tower:0,peak:0,wins:0,skills:[],daily:{},replays:[],logs:[],teams:[],history:[],medals:[],title:'Viajero',goods:{},jobs:{},pets:{},homes:{},clears:[],events:0,escorts:0,group:0,boss:0,steps:0})
  let saveRef,past=[],friend,nextEvent=0,lastEco=0,band=[]
  function data(){
   if(saveRef!==advSave){
@@ -109,24 +109,22 @@ const Horizons=(()=>{
  }
  function ecology(wild,legal,t){
   if(t-lastEco<1250)return
-  lastEco=t
+  lastEco=t;Frontier.census(wild)
   // Rutas cortas. Los alfas presionan a las manadas que salen a pastar.
   const list=wild.filter(o=>!o.hunting&&!o.alert&&!o.encounter&&!o.guardian&&!o.leaving&&!o.nest).slice(0,45)
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
   for(const o of list){
    if(o.walking)continue
    const near=list.filter(q=>q!==o&&q.water===o.water&&distance(q,o)<5).sort((a,b)=>distance(a,o)-distance(b,o))
-   const food=near.find(q=>!q.danger),predator=near.find(q=>q.danger)
-   const herd=near.find(q=>!q.danger&&(q.species===o.species||D[q.species-1][1]===D[o.species-1][1]))
-   const target=o.danger?food:predator||herd
-   const flee=!o.danger&&predator
    const [sx,sy]=[[0,-1],[1,0],[0,1],[-1,0]][season()]
    const home={x:o.ax+sx*3,y:o.ay+sy*3}
-   const goal=distance(o,home)>5?home:target||home
+   const behavior=Frontier.behavior(o,near,home,legal)
+   if(behavior.rest)continue
+   const goal=distance(o,home)>5?home:behavior.goal,flee=goal!==home&&behavior.run
    if(distance(goal,o)<1.7&&!flee)continue
    const choices=[[1,0],[-1,0],[0,1],[0,-1]].map(([x,y])=>({x:Math.round(o.x+x),y:Math.round(o.y+y)}))
     .filter(p=>legal(p.x,p.y,o.water)&&distance(p,o)<1.6&&distance(p,home)<=7&&distance(p,advSave.position)>1.45)
-   choices.sort((a,b)=>(distance(a,goal)-distance(b,goal))*(goal===predator&&flee?-1:1))
+   choices.sort((a,b)=>(distance(a,goal)-distance(b,goal))*(flee?-1:1))
    if(choices.length){o.toX=choices[0].x;o.toY=choices[0].y;o.wait=.4}
   }
  }
@@ -150,8 +148,8 @@ const Horizons=(()=>{
   }
  }
  function traits(m){
-  const h=hash(m.uid||m.id)
-  return {nature:['Curioso','Juguetón','Sereno','Audaz'][h%4],size:.86+(h%30)/100,weight:(D[m.id-1][3]*(.78+(h%50)/100)/10).toFixed(1)}
+  const h=hash(m.uid||m.id),v=Frontier.genes(m),born=v.gen>1
+  return {nature:['Curioso','Juguetón','Sereno','Audaz'][born?v.nature:h%4],size:born?v.size/100:.86+(h%30)/100,weight:(D[m.id-1][3]*(born?v.size/100:.78+(h%50)/100)/10).toFixed(1)}
  }
  function scene(g,p,all,T,time,water,legal){
   const a=data()
@@ -163,7 +161,7 @@ const Horizons=(()=>{
     const dx=t.x-friend.x,dy=t.y-friend.y
     friend.x+=dx*.24;friend.y+=dy*.24
     if(Math.abs(dx)>.01)friend.dir=Math.sign(dx)
-    all.push({...friend,k:'follower70',species:m.id,size70:traits(m).size*.8,walking:Math.hypot(dx,dy)>.04})
+    all.push({...friend,k:'follower70',species:m.id,hue73:m.lineage?Frontier.genes(m).color:0,size70:traits(m).size*.8,walking:Math.hypot(dx,dy)>.04})
    }
   }
   if(a.ride){
@@ -257,7 +255,7 @@ const Horizons=(()=>{
   if(b.kind==='tower'){a.tower++;a.peak=Math.max(a.peak,a.tower)}
   if(b.kind==='boss'){a.boss++;a.board=day();a.goods.ore=(a.goods.ore||0)+3}
   if(b.kind==='isle')a.trophy=true
-  if(b.kind==='dungeon')a.clears.push(b.id)
+  if(b.kind==='dungeon'||b.kind==='localGym'&&!a.clears.includes(b.id))a.clears.push(b.id)
   return 'Victoria · '+b.name
  }
  function open(houseIndex){
@@ -269,6 +267,7 @@ const Horizons=(()=>{
   const button=(parent,label,fn,ok=true,cls='')=>{const b=btn(parent,label,fn,cls);b.disabled=!ok;return b}
   const text=(parent,t)=>el(parent,'p',t)
   const title=(t,back=home)=>{
+   dlg.classList.remove('hub73','walk73');dlg.onkeydown=null
    body.replaceChildren();name.textContent=t;say('');dlg.scrollTop=0
    previous=back;homeButton.hidden=!back
    document.body.dataset.alba70=t
@@ -279,6 +278,7 @@ const Horizons=(()=>{
   dlg.addEventListener('close',()=>{delete document.body.dataset.alba70})
   const update=(fn,msg='')=>{if(!persistAdventure())return say('No se pudo guardar. Exporta tu partida.');fn();say(msg)}
   const bal=()=>s.money.toLocaleString('es-ES')+' ₽'
+  const ui={a,s,title,section,el,button,body,text,say,dlg,pair,town,home}
   function home(){
    title('Explorar Alba',null)
    const banner=section((town?.name||trips.find(t=>t.id===area)?.name||'Alba')+' · '+seasons[season()],AlbaCycle.caption()+' · '+bal()+' · '+a.title)
@@ -294,12 +294,24 @@ const Horizons=(()=>{
    },true,'primary70')
    const grid=pair()
    const pages=[
+    ['Archipiélago','Regiones y fenómenos',()=>Frontier.expeditions(ui)],['Vivero','Crianza y genética',()=>Frontier.nursery(ui)],
     ['Destinos','Cuevas, casas e islas',places],['Circuito','Gimnasios, Liga y Torre',circuit],
     ['Compañeros','Vínculo y monturas',companions],['Entrenador','Misiones y talentos',missions],
     ['Hogar y taller','Construcción y cultivo',estate],['Mercado','Oficios, tienda y banco',market],
     ['Combates','Formaciones e informes',records],['Cámara','Fotos del valle',photo]]
-   for(const [label,sub,fn] of pages){const b=button(grid,label,fn);el(b,'small',sub)}
-   text(body,'También puedes abrir este panel con H desde el valle.')
+   if(town){
+    const n=Math.max(0,townId),id='local-'+n
+    const theme=['Amanecer','Resina','Floración','Juncos','Zafiro','Bruma','Vendaval','Coral','Dunas','Raíces','Glaciar','Solsticio','Estuario','Seda','Perla','Pizarra'][n]
+    const type=['NOR','BUG','PSY','GRA','ROC','GHO','FLY','WAT','GRO','GRA','ICE','FIR','ELE','BUG','WAT','ROC'][n]
+    const lv=[4,40,41,42,43,14,19,28,22,70,72,74,76,8,10,12][n]
+    const gym='Gimnasio '+theme
+    pages.push([(a.clears.includes(id)?'◆ ':'')+gym,'Nv. '+lv+' · '+town.name,()=>{
+     title(gym)
+     const panel=section(town.name+' · Nv. '+lv,'Especialidad · '+(TN[type]||type)+' · '+(a.clears.includes(id)?'Insignia obtenida':'Consigue la insignia de '+theme))
+     button(panel,'Desafiar al líder',()=>fight('localGym',gym,lv,Math.min(5,1+Math.floor(lv/14)),type,id),true,'primary70')
+    }])
+   }
+   Atlas73.hub(ui,grid,pages)
   }
   function photo(){
    title('Modo fotografía')
@@ -487,6 +499,7 @@ const Horizons=(()=>{
   const townId=town?valley.towns().indexOf(town):0
   function places(){
    title('Destinos')
+   button(body,'Viajar al archipiélago',()=>Frontier.expeditions(ui))
    const routes=section('Cueva de la Sal','Laberinto de tres plantas. Encuentra las tres runas en orden, recoge el mineral y alcanza la escalera. El trazado cambia cada día del valle.')
    button(routes,'Entrar en la cueva',()=>explore('cave',1),true,'primary70')
    button(routes,'Ruinas del reloj · Desafío',()=>explore('ruins',1))
@@ -498,6 +511,7 @@ const Horizons=(()=>{
    for(const t of valley.towns().slice(-3))text(info,t.name+' · '+Math.abs(t.x)+(t.x>0?' E':' O')+' · '+Math.abs(t.y)+(t.y>0?' S':' N'))
   }
   function explore(kind,level){
+   if(kind==='house')return Atlas73.room(ui,level,places,null,townId)
    const house=kind==='house',island=kind==='island',ruin=kind==='ruins',cave=kind==='cave'
    const id=kind+'-'+day()+'-'+level,maze=house||island?null:layout(id)
    title(house?['Casa de la guía','Taller de piedra','Casa del correo'][level]:island?'Isla del Velo':ruin?'Ruinas del reloj':'Cueva · Planta '+level,places)
@@ -638,6 +652,7 @@ const Horizons=(()=>{
   function build(base){
    title(base?'Base del campamento':'Mi casa',estate)
    const cells=base?(a.base??={}):a.homes
+   button(body,'Recorrer el interior',()=>Atlas73.room(ui,-1,()=>build(base),cells,townId))
    const box=section('Plano de construcción','Elige un mueble y toca una casilla. Pulsa Usar para interactuar. Retirar devuelve el mueble al inventario.')
    const grid=el(box,'div','','house70'),select=el(box,'select')
    const furniture={wall:'🧱 Muro',light:'🕯️ Lámpara',bed:'🛏️ Cama',plant:'🪴 Planta',chair:'🪑 Silla',aquarium:'🐟 Acuario',pet:'🐈 Gato',mat:'🟨 Alfombra'}
@@ -687,6 +702,18 @@ const Horizons=(()=>{
   function market(){
    title('Mercado y oficios')
    const trade=section(town?.name||'Camino comercial',bal()+' · '+get('seed')+' semillas · '+get('ore')+' minerales · '+get('berry')+' bayas')
+   const wood=a.frontier.wood||{}
+   if(Object.keys(wood).length){
+    const yard=section('Aserradero','La madera de biomas difíciles se paga mejor. Cada toque vende una unidad.')
+    for(const [key,count] of Object.entries(wood)){
+     const price=Number(key.split(' · ')[1])
+     if(!Number.isInteger(price)||price<1||price>200)continue
+     button(yard,key+' ₽ · Tienes '+count,()=>{
+      if(!wood[key]||!s.bag.wood)return
+      wood[key]--;s.bag.wood--;s.money+=price;update(market)
+     },!!town)
+    }
+   }
    const price=12+townId%5*3
    button(trade,'Comprar semillas · '+price+' ₽',()=>{pay(price);add('seed',1);update(market)},!!town)
    const merchant=valley.towns()[(day()*7)%valley.towns().length]
@@ -831,7 +858,8 @@ const Horizons=(()=>{
     for(const line of a.history)text(panel,line)
    }
   }
-  if(houseIndex==='bank')bank()
+  if(/^isle[0-4]$/.test(houseIndex))Frontier.journey(ui,Number(houseIndex.at(-1)))
+  else if(houseIndex==='bank')bank()
   else if(Number.isInteger(houseIndex)&&town)explore('house',houseIndex)
   else home()
   return dlg

@@ -83,7 +83,15 @@ def offer(o):
     m = o.get('mon')
     if m is not None:
         monster(m)
-        check(set(m) <= set('id lv xp hp st pp shiny nickname moves learnedMoves ball mt held'.split()))
+        check(set(m) <= set('id lv xp hp st pp shiny nickname moves learnedMoves ball mt held lineage'.split()))
+        if 'lineage' in m:
+            genes = m['lineage']
+            check(isinstance(genes, dict) and set(genes) == {'gen','nature','skill','size','color','stats'})
+            for k, lo, hi in [('gen',2,999),('nature',0,3),('skill',0,3),('size',86,115),('color',-40,40)]:
+                number(genes[k],lo,hi)
+            check(isinstance(genes['stats'],list) and len(genes['stats']) == 5)
+            for stat in genes['stats']:
+                number(stat,0,6)
         for k in ('xp','hp'):
             if m.get(k) is not None:
                 number(m[k], 0, 10**9)
@@ -97,7 +105,18 @@ def offer(o):
             for n, v in pp.items():
                 check(n in DATA['moves'])
                 number(v)
-    return dict(cash=cash, item=item, count=count, mon=m)
+    extra = o.get('extra', [])
+    check(isinstance(extra, list) and len(extra) <= 11 and (not extra or item))
+    seen = {item}
+    for p in extra:
+        check(isinstance(p, list) and len(p) == 2 and isinstance(p[0], str))
+        check(p[0] in DATA['items'] and p[0] not in seen)
+        seen.add(p[0])
+        number(p[1], 1, 999)
+    result = dict(cash=cash, item=item, count=count, mon=m)
+    if extra:
+        result['extra'] = extra
+    return result
 
 
 def fighter(m, seat, side):
@@ -122,6 +141,8 @@ def resolve(g, lineup=None):
         return
     win = result.pop('win')
     g.update(result, orders={}, turn=g['turn']+1)
+    if win == 0 and g['mode'] == 'wild1':
+        g['capture'] = True
     if win == 2 or (win < 0 and g['turn']>100):
         finish(g, 'Empate.')
     elif win >= 0:
@@ -212,7 +233,7 @@ def activity(code, seat, group, cmd):
                 g['until']=now+120
     if not g:
         return None
-    out={k:g[k] for k in ('ids','mode','phase','uid','turn','team','log','effects','weather','result','wild') if k in g}
+    out={k:g[k] for k in ('ids','mode','phase','uid','turn','team','log','effects','weather','result','wild','capture') if k in g}
     if 'team' in out:
         out['team']=[f if f['seat']==seat else {k:v for k,v in f.items() if k not in ('moves','usable','reserves')}
                      for f in g['team']]

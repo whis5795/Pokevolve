@@ -18,13 +18,25 @@ function firebaseArena(users, deals, positions={}){
   const m=o.mon
   if(m){
    monster(m)
-   check(Object.keys(m).every(k=>'id lv xp hp st pp shiny nickname moves learnedMoves ball mt held'.split(' ').includes(k)))
+   check(Object.keys(m).every(k=>'id lv xp hp st pp shiny nickname moves learnedMoves ball mt held lineage'.split(' ').includes(k)))
+   if(m.lineage!==undefined){
+    const v=m.lineage
+    check(v&&Object.keys(v).length===6&&Array.isArray(v.stats)&&v.stats.length===5)
+    number(v.gen,999,2);number(v.nature,3);number(v.skill,3);number(v.color,40,-40);number(v.size,115,86)
+    for(const n of v.stats)number(n,6)
+   }
    for(const k of ['xp','hp'])if(m[k]!=null)number(m[k],1e9)
    check(typeof (m.nickname??'')==='string'&&(m.nickname??'').length<=40)
    check(['','slp','par','frz','psn','brn'].includes(m.st??''))
    for(const [n,v] of Object.entries(m.pp??{})){check(STORY_MOVE_DEX.has(n));number(v,999)}
   }
-  return {cash:o.cash,item:o.item,count:o.count,mon:m||null}
+  const extra=o.extra??[],seen=new Set([o.item])
+  check(Array.isArray(extra)&&extra.length<=11&&(!extra.length||!!o.item))
+  for(const p of extra){
+   check(Array.isArray(p)&&p.length===2&&typeof p[0]==='string'&&Object.hasOwn(STORY_ITEMS,p[0])&&!seen.has(p[0]))
+   seen.add(p[0]);number(p[1],999,1)
+  }
+  return {cash:o.cash,item:o.item,count:o.count,mon:m||null,...(extra.length?{extra}:{})}
  }
  function fighter(m,seat,side){
   const reserve=m.reserve??[]
@@ -41,6 +53,7 @@ function firebaseArena(users, deals, positions={}){
   try{
    const {win,...result}=roomTurn({lineup,state:g.state,orders:g.orders,seed:crypto.getRandomValues(new Uint32Array(1))[0]})
    Object.assign(g,result,{orders:{},turn:g.turn+1})
+   if(win===0&&g.mode==='wild1')g.capture=true
    if(win===2||win<0&&g.turn>100)finish(g,'Empate.')
    else if(win>=0)finish(g,'Victoria de '+g.team.filter(f=>f.side===win).map(f=>f.key).join(' y '))
   }catch{finish(g,'No se pudo resolver el turno.')}
@@ -139,7 +152,7 @@ function firebaseArena(users, deals, positions={}){
   const g=games.get(id)
   if(!g)return null
   const v={picked:Object.keys(g.picks).map(Number),confirmed:Object.keys(g.ready).map(Number),ordered:Object.keys(g.orders||{})}
-  for(const key of ['until','balanced','ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted','fieldKey','biome','water'])v[key]=g[key]
+  for(const key of ['capture','until','balanced','ids','mode','phase','uid','turn','log','effects','weather','result','wild','accepted','fieldKey','biome','water'])v[key]=g[key]
   if(g.team)v.team=g.team.map(f=>{
    if(f.seat===id)return f
    const {moves,usable,reserves,...publicInfo}=f

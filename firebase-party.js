@@ -252,7 +252,15 @@ function createFirebaseParty(connector){
   s.move=p=>db.set(room('players/'+id+'/pos'),p)
   return s
  }
- function position(data){return JSON.stringify({...data.position,look:data.look,name:data.name})}
+ function position(data){
+  const packet={...data.position,look:data.look,name:data.name}
+  let json=JSON.stringify(packet)
+  for(const key of ['chat','ping','v73']){
+   if(json.length<=1024)break
+   delete packet[key];json=JSON.stringify(packet)
+  }
+  return json
+ }
  function move(token,point){
   const s=session
   if(!s||s.closed||s.error||s.token!==token||!s.profile)return

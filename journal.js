@@ -9,7 +9,7 @@ const AlbaJournal=(()=>{
   }
   if(Number.isSafeInteger(raw?.restDay)&&raw.restDay>=0)data.restDay=raw.restDay
   data.together=Number.isFinite(raw?.together)?Math.max(0,Math.min(100,raw.together)):0
-  data.skies=Array.isArray(raw?.skies)?[...new Set(raw.skies.filter(s=>['Lluvia','Nieve','Arena','Bruma','Despejado'].includes(s)))]:[]
+  data.skies=Array.isArray(raw?.skies)?[...new Set(raw.skies.filter(s=>['Lluvia','Nieve','Arena','Bruma','Despejado','Erupción','Tormenta eléctrica','Inundación','Eclipse'].includes(s)))]:[]
   for(const {id} of trips){
    const a=raw?.areas?.[id]
    if(!a||typeof a!=='object')continue
@@ -238,8 +238,21 @@ function openDex(){
  const type=select('Todos los tipos',[...new Set(ids.flatMap(types))].map(k=>[k,typeName(k)]).sort((a,b)=>a[1].localeCompare(b[1],'es')))
  const state=select('Todos los estados',[['caught','Capturados'],['seen','Sin capturar']])
  const biome=select('Todos los biomas',trips.filter(t=>areas[t.id]?.seen.length).map(t=>[t.id,t.name]))
- filters.append(search,type,state,biome)
+ const rows=actNode('select')
+ rows.setAttribute('aria-label','Filas visibles de la Pokédex')
+ for(let n=1;n<=5;n++)rows.add(new Option(n+' '+(n===1?'fila':'filas'),n))
+ let pref
+ try{pref=localStorage.getItem('dexRows73')}catch{}
+ rows.value=/^[1-5]$/.test(pref)?pref:'3'
+ filters.append(search,type,state,biome,rows)
  const list=actNode('div','list68')
+ function resize73(){
+  list.style.maxHeight=(Number(rows.value)*168-8)+'px'
+  list.style.overflowY='auto';list.style.touchAction='pan-y'
+  cards.style.gridAutoRows='160px';cards.style.rowGap='8px'
+ }
+ rows.onchange=()=>{resize73();try{localStorage.setItem('dexRows73',rows.value)}catch{}}
+ resize73()
  list.append(cards)
  body.append(filters,detail,list)
  let active
@@ -278,7 +291,7 @@ function openDex(){
   cards.replaceChildren()
   detail.hidden=!matches.length
   if(!matches.length){
-   const clear=actButton('Quitar filtros',()=>{for(const el of filters.children)el.value='';render();search.focus()})
+   const clear=actButton('Quitar filtros',()=>{for(const el of filters.children)if(el!==rows)el.value='';render();search.focus()})
    cards.append(actNode('p','','Sin coincidencias.'),clear)
    return
   }

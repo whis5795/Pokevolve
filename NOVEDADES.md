@@ -1,4 +1,4 @@
-# Pokevolve · Guía de las versiones 70 a 72
+# Pokevolve · Guía de las versiones 70 a 73
 
 Desde el valle, pulsa **H** o abre **Pausa → Explorar Alba**. Para jugar con amigos, pulsa el icono de dos personas. Comprueba que todos veis la misma versión en la portada.
 
@@ -55,3 +55,57 @@ Estas funciones se ejecutan en tu dispositivo con monedas del juego. No requiere
 ## Pruebas para desarrollo
 
 Con Python, Playwright y Chromium instalados, ejecuta `python -m unittest -v test_arena test_exploration`. Las pruebas usan un servidor temporal y un adaptador de Firebase en memoria. No escriben en salas públicas ni verifican los permisos activos de producción.
+
+## Versión 73 · Viajes y vida en comunidad
+
+Abre **Explorar Alba** desde la pausa o con H. Cada ranura conserva su propio archipiélago, plano e incubadora.
+
+### Archipiélago y fenómenos
+
+En **Archipiélago**, elige un destino. Toca una casilla del mapa o usa las flechas o WASD. Pulsa **Examinar** o E junto a un faro o una criatura. La minicarta señala los objetivos. Cada una de las cuatro regiones de 61 × 43 casillas tiene tres faros y 18 puntos de encuentro. Gran Confluencia mide 241 × 181 casillas y reúne las 359 especies del catálogo de Alba. Puedes capturar al rival del mismo modo que en el valle. Huir te devuelve a la expedición. Tras encender los tres faros recibes 600 monedas y tres minerales una sola vez por región.
+
+| Ruta | Fenómeno | Fauna durante la alerta |
+| --- | --- | --- |
+| Caldera Roja | Erupción | Fuego |
+| Cumbres de Nimbo | Tormenta eléctrica | Eléctrica |
+| Fosa de Nácar | Inundación | Agua |
+| Galerías de Ónice | Eclipse | Fantasma |
+
+En el valle, el reloj de exploración alterna 150 segundos de calma y 90 de fenómeno. Durante cada alerta aparecen visitantes temporales. En una sala se usa el reloj compartido. Dentro de cada expedición el ciclo avanza al caminar. Las alertas cambian las especies y bloquean atajos. Los puentes permanecen abiertos. Las expediciones son individuales. Cada destino guarda por separado su equipo y sus cajas. El equipo del valle queda en reserva hasta el regreso. La primera vez recibes un compañero de nivel 7. Usa **PC regional** para organizar el equipo y **Descansar** para curarlo. El dinero y la mochila son comunes. Si se cierra el juego durante una expedición, la partida recupera el equipo del valle y conserva el regional en su destino.
+
+En solitario puedes observar a la fauna cercana durmiendo, buscando alimento, agrupándose, defendiendo a los ejemplares de menor nivel o compitiendo por el territorio. La lista al pie de **Archipiélago** resume lo que ocurre cerca. Los grupos se simulan en el área activa, sin guardar una población completa.
+
+### Vivero
+
+Elige dos compañeros distintos del equipo en **Vivero**. Siguen disponibles mientras incubas. Camina 120 pasos por el valle y vuelve para abrir el huevo. Si el equipo está lleno, la cría va al PC. Si tampoco queda espacio allí, el huevo te espera.
+
+La cría nace en la primera etapa de una de las dos familias. El tamaño, el tono, el carácter, el talento y cinco atributos provienen de sus progenitores. Puede heredar un movimiento compartido compatible. El talento refuerza un atributo en la aventura. Se conserva la herencia al intercambiar la cría. Los duelos de sala mantienen sus reglas de atributos.
+
+### Barrio de la sala
+
+Usa **Multijugador → Social → Barrio de la sala**. En la parcela común elige una pieza y toca una casilla. Usa **Retirar** antes de sustituirla. El anfitrión procesa las obras por orden, guarda el plano en su partida y puede pausarlas. Las piezas comunes son gratuitas e independientes del inventario.
+
+Si compraste una casa en **Hogar y taller**, puedes abrirla a visitas durante esa sesión. Tus invitados ven una copia del plano y pueden consultar los muebles sin modificarlos. Puedes cerrar las visitas en cualquier momento. La parcela sigue vinculada a la partida del anfitrión, no es un servidor permanente.
+
+### Combates
+
+Activa **Gráficos avanzados** en **Ajustes → Cámara** para ver la cámara dinámica, partículas de impacto y marcas del terreno en aventura. Los combates de sala también tienen partículas. El modo de ahorro y el movimiento reducido limitan los efectos.
+
+
+### Mapa de Alba y viviendas
+
+Arrastra el mapa o usa las flechas para localizar los edificios. Cada uno abre su servicio al tocarlo. En los pueblos, busca la bandera del gimnasio local. Hay 16 insignias locales independientes del circuito. Los tres pueblos más próximos a Villa Alba quedan algo más lejos. Se conservan los destinos ya descubiertos.
+
+En las casas, toca el suelo o usa WASD y las flechas. Acércate a Mara, Teo o Luz y pulsa **Hablar** o E. También puedes tocar al residente para caminar hacia él. Elige si quieres ayudarle o pedirle consejo. Puedes volver por la puerta. En tu vivienda y en la base, **Recorrer el interior** te deja caminar por el plano que amueblaste.
+
+Tala árboles con Corte y vende sus maderas en **Mercado → Aserradero**. La especie determina el tipo y el nivel del bioma determina el precio. Las tablas siguen contando como madera para fabricar. Busca balizas, plataformas y corales en el agua.
+
+### Intercambios y capturas
+
+Elige un objeto, ajusta la cantidad y pulsa **Añadir objeto**. Repite hasta reunir 12 tipos distintos. Puedes actualizar una cantidad, quitar un lote o incluir monedas y un compañero. Revisad todos los lotes antes de confirmar. Los participantes deben usar la misma versión.
+
+Al iniciar un encuentro compatible en sala hay seis segundos para unirse. Busca el signo + y pulsa interactuar junto al rival. Tras ganar un 2 contra 1, cada aliado puede capturar una vez con una Poké Ball normal antes de abandonar el resultado. La captura es segura si hay espacio. El primero que salga no decide por el otro.
+
+### Controles
+
+Toca el nombre de la zona para desplegar el nivel y la hora. La bici se puede pulsar mientras mantienes la dirección. La Pokédex recuerda la selección de una a cinco filas. El botón para salir de pesca lleva texto y la evolución ocupa toda la pantalla del juego.

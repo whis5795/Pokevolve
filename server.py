@@ -120,7 +120,8 @@ def sync_room(data):
             chat = dict(id=chat['id'], index=chat['index'])
         else:
             chat = None
-        public = dict(id=seat, chat=chat, session=meta['session'], revision=meta['revision'],
+        village = pos.get('v73')
+        public = dict(id=seat, v73=village if isinstance(village,str) and len(village)<=210 else '', chat=chat, session=meta['session'], revision=meta['revision'],
             away=pos.get('away') is True, bike=pos.get('bike') is True, ping=ping,
             state=pos.get('state') if pos.get('state') in ('field','menu','busy','battle') else 'field',
             quiet=pos.get('quiet') is True, joined=joined, trail=trail,
@@ -170,7 +171,7 @@ def sync_room(data):
 
 
 ROOT = Path(__file__).resolve().parent
-ASSETS = {'index.html', 'overworld.js','firebase-config.js','firebase-arena.js','firebase-party.js','friends.js','battle.js','items.js','fishing.js','journal.js','alba70.css','vault.js','horizon.js','cycle.js','pc.js','settings.js','menus.js','alba.css','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
+ASSETS = {'index.html', 'overworld.js','firebase-config.js','firebase-arena.js','firebase-party.js','friends.js','battle.js','items.js','fishing.js','journal.js','alba70.css','vault.js','horizon.js','frontier.js','cycle.js','pc.js','settings.js','menus.js','alba.css','friends.css','interiors.js','interiors.css','soundtrack.js', 'manifest.webmanifest', 'sw.js', 'icon-192.png',
           'icon-512.png', 'icon-maskable.png', 'icon.svg', 'version.json'}
 
 

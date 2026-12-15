@@ -2,16 +2,27 @@
 const Friends=(()=>{
  const modes={friend:'Solicitud de amistad',trade:'Intercambiar o regalar',duel:'Duelo 1 vs. 1',pair:'Equipos 2 vs. 2',wild1:'Dos contra un salvaje',wild2:'Dos contra dos salvajes'}
  const name=m=>(m.shiny?'✦ ':'')+D[m.id-1][0]+' · Nv. '+m.lv
+ function goods73(o){
+  const more=o.extra??[]
+  if(!Array.isArray(more)||more.length>11||!o.item&&more.length)throw Error('Oferta inválida.')
+  const entries=o.item?[[o.item,o.count],...more]:[],seen=new Set()
+  for(const p of entries){
+   if(!Array.isArray(p)||p.length!==2||typeof p[0]!=='string'||!Object.hasOwn(STORY_ITEMS,p[0])||seen.has(p[0])||!Number.isInteger(p[1])||p[1]<1||p[1]>999)throw Error('Objeto inválido.')
+   seen.add(p[0])
+  }
+  return entries
+ }
  function preview(out,inc){
   const {party,bag,money}=advSave
   if(![out,inc].every(o=>Number.isSafeInteger(o?.cash)&&o.cash>=0&&o.cash<=1e9))throw Error('Importe inválido.')
   const next={party:party.slice(),bag:{...bag},money:money-out.cash+inc.cash}
-  if(out.cash>money||out.count>(bag[out.item]||0))throw Error('Saldo o cantidad insuficiente.')
-  if(out.item)next.bag[out.item]-=out.count
-  if(inc.item){
-   if(!Object.hasOwn(STORY_ITEMS,inc.item)||!Number.isInteger(inc.count)||inc.count<1)throw Error('Objeto inválido.')
-   next.bag[inc.item]=(next.bag[inc.item]||0)+inc.count
-   if(next.bag[inc.item]>999)throw Error('No hay espacio en la mochila.')
+  if(out.cash>money)throw Error('Saldo insuficiente.')
+  for(const [o,sign] of [[out,-1],[inc,1]]){
+   for(const [key,n] of goods73(o)){
+    const v=(next.bag[key]||0)+sign*n
+    if(v<0||v>999)throw Error('Revisa la cantidad o el espacio para '+STORY_ITEMS[key].n+'.')
+    next.bag[key]=v
+   }
   }
   if(out.mon){
    const index=party.findIndex(m=>m.uid===out.uid)
@@ -144,6 +155,7 @@ const Friends=(()=>{
    board(node(box,'div'),v)
   }
   function social(){
+   button(root,'Barrio de la sala',Village.open,'action45')
    node(root,'b','Chat de la sala')
    const box=node(root,'div','','chat71')
    box.id='log71';box.role='log';chatLog()
@@ -707,9 +719,9 @@ const Friends=(()=>{
     if(o.mon.held)node(info,'small','Lleva '+STORY_ITEMS[o.mon.held].n)
     node(card,'small',storyMoveNames(o.mon).join(' · '))
    }
-   if(o.item){
+   for(const [key,n] of goods73(o)){
     const line=node(card,'div','','offerLine63')
-    icon(line,o.item);node(line,'b',STORY_ITEMS[o.item].n+' ×'+o.count)
+    icon(line,key);node(line,'b',STORY_ITEMS[key].n+' ×'+n)
    }
    if(o.cash)node(card,'div',money(o.cash),'cash63')
    if(!o.item&&!o.cash&&!o.mon)node(card,'small','Nada · Regalo')
@@ -780,22 +792,33 @@ const Friends=(()=>{
    const count=amount(values,'Cantidad',0),cash=amount(values,'Monedas',Math.min(1e9,advSave.money))
    const max=button(count.parentElement,'Máx.',()=>{count.value=count.max;update()})
    button(cash.parentElement,'Máx.',()=>{cash.value=cash.max;update()})
+   const basket=new Map(),cart=node(root,'div','','buttons69')
+   const addItem=button(root,'Añadir objeto a la oferta',()=>{
+    basket.set(item,+count.value);item='';count.max=count.value=0;items();update()
+   })
+   const entries=()=>[...new Map([...basket,...(item?[[item,+count.value]]:[])])]
    const total=node(root,'div','','total63')
    const sendOffer=button(root,'Presentar oferta',()=>submit(false),'action45')
    function update(){
     count.disabled=max.disabled=!item
-    const empty=!chosen&&!item&&!+cash.value
+    cart.replaceChildren()
+    for(const [key,n] of basket)button(cart,STORY_ITEMS[key].n+' ×'+n+' ✕',()=>{basket.delete(key);update()})
+    const empty=!chosen&&!item&&!basket.size&&!+cash.value
+    addItem.disabled=!item||!count.checkValidity()||+count.value<1||entries().length>12
+    addItem.textContent=basket.has(item)?'Actualizar cantidad':'Añadir objeto · '+basket.size+'/12'
     gift.disabled=!empty
     info.textContent=chosen?name(chosen)+(chosen.held?' · Lleva '+STORY_ITEMS[chosen.held].n:''):'Toca un miembro del equipo para ofrecerlo.'
     total.textContent=(item?STORY_ITEMS[item].n+' ×'+count.value+' · ':'')+'Saldo restante '+money(advSave.money-(+cash.value||0))
-    sendOffer.disabled=empty||!count.checkValidity()||!cash.checkValidity()||!!item&&+count.value<1
+    sendOffer.disabled=empty||entries().length>12||!count.checkValidity()||!cash.checkValidity()||!!item&&+count.value<1
    }
    function submit(receive){
     const m=receive?null:chosen
     if(m?.protected)throw Error('Este Pokémon está protegido.')
-    const record=m?Object.fromEntries('id lv xp hp st pp shiny nickname moves learnedMoves ball mt held'.split(' ').map(k=>[k,m[k]])):null
+    const record=m?Object.fromEntries('id lv xp hp st pp shiny nickname moves learnedMoves ball mt held lineage'.split(' ').map(k=>[k,m[k]])):null
     if(record)record.nickname=cleanNickname(record.nickname)
-    const pick={mon:record,item:receive?'':item,count:receive?0:+count.value,cash:receive?0:+cash.value}
+    const [[key='',n=0]=[],...extra]=receive?[]:entries()
+    const pick={mon:record,item:key,count:n,cash:receive?0:+cash.value,...(extra.length?{extra}:{})}
+    goods73(pick)
     out={...pick,uid:m?.uid}
     send('ready',{pick})
    }
@@ -842,7 +865,7 @@ const Friends=(()=>{
     canvas.width=root.clientWidth;canvas.height=root.clientHeight
     if(!a||!b)return next()
     const from=center(a),to=center(b),start=performance.now()
-    const duration=event.repeat?220:490
+    const duration=event.repeat?160:380
     a.parentElement.animate([{transform:'translateY(0)'},{transform:'translateY(-7px)'},{transform:'translateY(0)'}],duration*.65)
     function frame(now){
      if(!canvas.isConnected)return
@@ -850,6 +873,7 @@ const Friends=(()=>{
      ctx.clearRect(0,0,canvas.width,canvas.height)
      ctx.save()
      fx34Scene(ctx,t,canvas.width,canvas.height,event,from,to)
+     Frontier.impact(ctx,t,canvas.width,canvas.height,event,from,to)
      ctx.restore()
      if(t<1)requestAnimationFrame(frame)
      else next()
@@ -881,10 +905,22 @@ const Friends=(()=>{
     for(const f of team){
      const card=node(meters,'div','','meter63')
      card.dataset.fighter=f.key
-     node(card,'b',(f.shiny?'✦ ':'')+D[f.id-1][0]+' · Nv. '+f.lv)
-     const bar=node(card,'progress');bar.max=f.max;bar.value=f.hp
-     bar.style.accentColor=f.hp>f.max*.5?'#26ac77':f.hp>f.max*.2?'#ebae3e':'#ed6856'
-     node(card,'small',(f.seat?trainer(f.seat):'Salvaje')+' · '+(f.hp?f.hp+'/'+f.max+' PS '+(f.status||''):'KO'))
+     const head=node(card,'div','','battle-mon-heading')
+     node(head,'b',(f.shiny?'✦ ':'')+D[f.id-1][0]+' · Nv. '+f.lv,'battle-mon-name')
+     if(f.status||!f.hp)node(head,'span',f.hp?f.status:'KO','battle-mon-status')
+     const meta=node(card,'div','','battle-mon-meta')
+     node(meta,'span',f.seat?trainer(f.seat):'Salvaje','battle-mon-level')
+     node(meta,'span',f.hp+'/'+f.max+' PS','battle-ps-num')
+     const hp=node(card,'div','','battle-health')
+     node(hp,'span','PS')
+     const bar=node(hp,'div','','bar'),fill=node(bar,'i')
+     const ratio=Math.max(0,Math.min(1,f.hp/f.max))
+     fill.style.width=ratio*100+'%';fill.style.background=ratio>.5?'#48c579':ratio>.2?'#f8c830':'#e84830'
+     const types=node(card,'small','')
+     for(const type of D[f.id-1].slice(1,3).filter(Boolean)){
+      const tag=node(types,'span',TN[type]||type,'tag73')
+      tag.style.borderColor=TC[type]||'#ed82d3'
+     }
      const ally=game.mode==='wild1'&&ours&&f.seat!==me
      const anchor=ally?node(scene,'div','','ally65'):platform
      const actor=node(anchor,'div','','actor63')
@@ -926,7 +962,9 @@ const Friends=(()=>{
    const row=node(root,'div','','moves63')
    const attack=move=>send('move',{target:target.value,turn:game.turn,move})
    for(const [n,pp] of Object.entries(mine.moves)){
-    const b=button(row,n+' · '+pp+' PP',()=>attack(n))
+    const b=button(row,'',()=>attack(n))
+     const label=node(b,'div','','mv-row')
+     node(label,'b',n);node(label,'small',pp+' PP')
     b.disabled=!mine.usable.includes(n)
     const v=STORY_MOVE_DEX.get(n)
     if(v){
@@ -980,6 +1018,27 @@ const Friends=(()=>{
     if(game.phase==='end'){
      node(root,'b',game.result,'result52')
      const actions=node(root,'div','','buttons69')
+     if(game.capture&&game.mode==='wild1'&&game.ids.includes(me)){
+      Horizons.data()
+      const target=game.wild[0],uid=game.uid
+      const claimed=()=>advSave.alba70.frontier.captures73?.includes(uid)
+      const take=button(actions,'Capturar a '+D[target.id-1][0]+' · 1 Poké Ball',()=>{
+       if(game?.uid!==uid||claimed()||!game.capture||!(advSave.bag.ball>0)||!AlbaPC.available())return
+       const prev={party:advSave.party.slice(),boxes:advSave.boxes.map(b=>b.slice()),seenSpecies:advSave.seenSpecies,caughtSpecies:advSave.caughtSpecies},history=advSave.alba70.frontier.captures73
+       const mon=storyEntry(target.id,target.lv)
+       mon.shiny=!!target.party?.[0]?.shiny;mon.ball='ball'
+       const dest=AlbaPC.receive(mon)
+       advSave.bag.ball--;ensurePartyIds()
+       for(const key of ['seenSpecies','caughtSpecies'])advSave[key]=[...new Set([...(advSave[key]||[]),target.id])]
+       advSave.alba70.frontier.captures73=[...(advSave.alba70.frontier.captures73||[]).slice(-63),uid]
+       if(!persistAdventure()){Object.assign(advSave,prev);advSave.alba70.frontier.captures73=history;advSave.bag.ball++;take.textContent='Error al guardar · Reintentar';return}
+       take.textContent='Capturado · '+dest;take.disabled=true
+       AlbaJournal.register(game.biome||api.biome(),target.id,true);persistAdventure();refreshQuickItems()
+      },'action45')
+      take.disabled=claimed()||!(advSave.bag.ball>0)||!AlbaPC.available()
+      if(take.disabled)take.textContent=claimed()?'Ya lo capturaste':advSave.bag.ball?'PC llena':'Sin Poké Balls'
+      node(root,'small','Cada aliado puede capturar una vez antes de salir.')
+     }
      button(actions,'Volver a la sala',()=>send('dismiss'),'action45')
      if(game.team&&['duel','pair'].includes(game.mode))button(actions,'Preparar revancha',()=>{
       mode=game.mode;balanced=!!game.balanced;tab='play'

@@ -9,6 +9,17 @@ const AlbaCycle=(()=>{
  const index=()=>Math.floor(time()/phase)%4
  const caption=()=>'Día '+dayNumber()+' · '+names[index()]
  function sync(save){
+  // Los lotes son parte del total. Descuenta madera usada o intercambiada.
+  const lots=save.alba70?.frontier?.wood
+  if(lots){
+   let left=save.bag?.wood||0
+   for(const key of Object.keys(lots)){
+    const value=Math.min(left,Math.max(0,Math.floor(lots[key])||0))
+    if(value)lots[key]=value
+    else delete lots[key]
+    left-=value
+   }
+  }
   if(!Number.isFinite(save.worldMs)||save.worldMs<0)save.worldMs=0
   if(!Array.isArray(save.eggDue))save.eggDue=[]
   const count=Math.min(999,Math.max(0,Math.floor(save.bag?.wildEgg||0)))
@@ -110,5 +121,5 @@ const AlbaCycle=(()=>{
    setTimeout(()=>{$('back56').hidden=false;$('back56').focus()},low?100:950)
   },low?450:2650)
  }
- return {day,index,period:()=>Math.floor(time()/phase),elapse,setRoom,sync,description,enter,advance,plaque,caption}
+ return {time,day,index,period:()=>Math.floor(time()/phase),elapse,setRoom,sync,description,enter,advance,plaque,caption}
 })()
